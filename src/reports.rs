@@ -40,16 +40,6 @@ impl ReportState {
         self.current == self.acked
     }
 
-    /// Simulate installing a new in-flight snapshot in acknowledgment tests.
-    #[cfg(test)]
-    pub fn advance(&mut self, keyboard: [u8; KEYBOARD_LEN], consumer: [u8; CONSUMER_LEN], mouse: [u8; MOUSE_LEN]) {
-        self.current = UsbPackets {
-            keyboard,
-            consumer,
-            mouse,
-        };
-    }
-
     /// Record the exact bytes handed to an endpoint. Each interface is
     /// acknowledged independently, matching the rev 1 foreground.
     pub fn acknowledge_keyboard(&mut self, sent: [u8; KEYBOARD_LEN]) {
@@ -136,53 +126,55 @@ mod tests {
 
     #[test]
     fn in_flight_snapshot_is_settled_after_each_changed_report_is_accepted() {
+        // assemble: one snapshot changing all three HID interfaces.
         let mut state = ReportState::new();
         assert!(state.settled());
+        let packets = UsbPackets {
+            keyboard: PRESS_A,
+            consumer: [0xe9, 0, 0, 0],
+            mouse: [1, 2, 3, 4],
+        };
+        state.current = packets;
 
-        // A press advances the current reports; nothing is settled now.
-        state.advance(PRESS_A, [0; CONSUMER_LEN], [0; MOUSE_LEN]);
+        // act and assert: each independent acknowledgement leaves the others pending.
         assert!(!state.settled());
-
-        // A second advance without an ack would overwrite the press, so the
-        // caller must not advance: the gate stays closed through a release.
+        state.acknowledge_keyboard(packets.keyboard);
         assert!(!state.settled());
-
-        // Each interface ack narrows the gap; only the last one reopens it.
-        state.acknowledge_consumer([0; CONSUMER_LEN]);
+        state.acknowledge_consumer(packets.consumer);
         assert!(!state.settled());
-        state.acknowledge_mouse([0; MOUSE_LEN]);
-        assert!(!state.settled());
-        state.acknowledge_keyboard(PRESS_A);
-        assert!(state.settled());
-
-        // Now the release may advance, and the release itself must be sent.
-        state.advance([0; KEYBOARD_LEN], [0; CONSUMER_LEN], [0; MOUSE_LEN]);
-        assert!(!state.settled());
-        state.acknowledge_keyboard([0; KEYBOARD_LEN]);
+        state.acknowledge_mouse(packets.mouse);
         assert!(state.settled());
     }
 
     #[test]
     fn ack_copies_what_was_sent_not_what_is_current() {
-        // Guards the backpressure window: the endpoint confirms the bytes it
-        // actually transmitted, even if a newer tick has since produced more.
+        // assemble: a different snapshot is pending from the bytes just sent.
         let mut state = ReportState::new();
-        state.advance(PRESS_A, [0; CONSUMER_LEN], [0; MOUSE_LEN]);
+        state.current.keyboard = [0, 0, 5, 0, 0, 0, 0, 0];
+
+        // act: acknowledge only the earlier press of A.
         state.acknowledge_keyboard(PRESS_A);
+
+        // assert: B remains pending.
         assert_eq!(state.acked.keyboard, PRESS_A);
-        assert!(state.settled());
+        assert!(!state.settled());
     }
 
     #[test]
     fn packets_preserve_rollover_and_signed_mouse_bytes() {
+        // assemble: a rollover and signed relative mouse position.
         let packets = UsbPackets {
             keyboard: [2, 0, 1, 1, 1, 1, 1, 1],
             consumer: [0, 128, 255, 1],
             mouse: [5, 128, 127, 255],
         };
-        assert_eq!(packets.keyboard, [2, 0, 1, 1, 1, 1, 1, 1]);
-        assert_eq!(packets.consumer, [0, 128, 255, 1]);
-        // -128, 127, -1 as raw wire bytes.
-        assert_eq!(packets.mouse, [5, 128, 127, 255]);
+        let mut queue = ReportQueue::<1>::new();
+
+        // act: carry the packet through the queue.
+        queue.push(packets);
+        let sent = queue.pop().unwrap();
+
+        // assert: wire bytes stay unchanged, including -128, 127, and -1.
+        assert_eq!(sent, packets);
     }
 }
