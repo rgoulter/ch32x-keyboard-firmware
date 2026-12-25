@@ -25,7 +25,7 @@ and generates a Smart Keymap static library; the firmware uses Cargo's lockfile.
 Set `SMART_KEYMAP_CUSTOM_KEYMAP` to an absolute path to use a different
 48-key Nickel keymap with the same electrical matrix.
 The default is the pinned smart-keyboard-config ortho-4x12 keymap.
-The matrix routing and GPIO assignments in `src/main.rs` are specific to
+The matrix routing in `src/board.rs` and GPIO assignments in `src/main.rs` are specific to
 CH32X-48 rev 1; other board revisions require their own board configuration.
 
 The generated ELF and binary images are under `target/flash/`:

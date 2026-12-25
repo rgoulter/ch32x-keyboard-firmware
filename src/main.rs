@@ -1,12 +1,14 @@
 #![no_std]
 #![no_main]
 
+mod board;
 mod debounce;
 #[cfg(feature = "sync-usb-cdc")]
 mod diagnostics;
 mod reports;
 mod smart_keymap;
 
+use board::{KEYMAP_INDICES, KEY_COUNT};
 use ch32_hal as hal;
 use embassy_time::{Duration, Instant};
 use hal::gpio::{Input, Level, Output, Pull, Speed};
@@ -20,21 +22,6 @@ use smart_keymap::{
 };
 use usb_device::prelude::*;
 use usbd_hid::hid_class::HIDClass;
-
-const ROW_COUNT: usize = 7;
-const COL_COUNT: usize = 7;
-const KEY_COUNT: usize = 48;
-
-// generated/keyboard_matrix.c: keymap index per (row, col), -1 = no key.
-const KEYMAP_INDICES: [[i16; COL_COUNT]; ROW_COUNT] = [
-    [0, 37, 27, 17, 7, 44, 34],
-    [12, 2, 39, 29, 19, 9, 46],
-    [24, 14, 4, 41, 31, 21, 11],
-    [36, 26, 16, 6, 43, 33, 23],
-    [1, 38, 28, 18, 8, 45, 35],
-    [13, 3, 40, 30, 20, 10, 47],
-    [25, 15, 5, 42, 32, 22, -1],
-];
 
 // Keyboard report descriptor with an LED output report, from the rev 1
 // firmware (`KeyRepDesc`): 8 input bytes + 1 LED output byte.

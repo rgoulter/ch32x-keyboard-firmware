@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+#[path = "../src/board.rs"]
+mod board;
 #[path = "../src/debounce.rs"]
 mod debounce;
 #[path = "../src/diagnostics.rs"]
