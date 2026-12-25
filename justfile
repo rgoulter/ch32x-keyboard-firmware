@@ -18,7 +18,7 @@ test:
 
 # Generate Smart Keymap for the configured 48-key layout.
 keymap: prepare
-    SMART_KEYMAP_NICKEL_TIMEOUT_SECS="${SMART_KEYMAP_NICKEL_TIMEOUT_SECS:-300}" SMART_KEYMAP_CUSTOM_KEYMAP="{{keymap}}" CARGO_TARGET_DIR="{{justfile_directory()}}/target/keymap" cargo build --manifest-path .deps/smart-keymap/Cargo.toml --locked --release -j1 --package smart_keymap --target riscv32imac-unknown-none-elf --no-default-features
+    cd .deps/smart-keymap && SMART_KEYMAP_NICKEL_TIMEOUT_SECS="${SMART_KEYMAP_NICKEL_TIMEOUT_SECS:-300}" SMART_KEYMAP_CUSTOM_KEYMAP="{{keymap}}" CARGO_TARGET_DIR="{{justfile_directory()}}/target/keymap" cargo build --locked --release -j1 --package smart_keymap --target riscv32imac-unknown-none-elf --no-default-features
 
 # Build the HID-only firmware (keyboard, mouse, and consumer reports).
 build: keymap
