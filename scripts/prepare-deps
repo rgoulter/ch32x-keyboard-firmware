@@ -1,0 +1,57 @@
+#!/usr/bin/env sh
+# Fetch exact commits into disposable, private build checkouts.
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+mkdir -p .deps
+
+hal_rev=96c231361875790bf6aeb04f117b2aec967a3f2b
+keymap_rev=cb2f834b5494dce978b28b0d17ba7382347022da
+config_rev=11b79a52ee8c2e7308b5f5b6f9c7d66c554dcca4
+patch="$root/patches/ch32-hal-polled-usb.patch"
+
+checkout() {
+    destination=$1 source=$2 revision=$3
+    if [ ! -d "$destination/.git" ]; then
+        if [ -e "$destination" ]; then
+            printf 'Refusing to replace existing directory: %s\n' "$destination" >&2
+            exit 1
+        fi
+        git init -q "$destination"
+        git -C "$destination" fetch --depth=1 "$source" "$revision"
+        git -C "$destination" checkout -q --detach FETCH_HEAD
+    fi
+    if [ "$(git -C "$destination" rev-parse HEAD)" != "$revision" ]; then
+        printf 'Wrong dependency revision in %s; remove the disposable checkout to refetch.\n' "$destination" >&2
+        exit 1
+    fi
+    if ! git -C "$destination" diff --quiet --; then
+        printf 'Unstaged modifications in %s; refusing to build.\n' "$destination" >&2
+        exit 1
+    fi
+}
+
+prepare_hal() {
+    checkout .deps/ch32-hal "${CH32_HAL_SOURCE:-https://github.com/rgoulter/ch32-rs--ch32-hal.git}" "$hal_rev"
+    if git -C .deps/ch32-hal diff --cached --quiet --; then
+        git -C .deps/ch32-hal apply --index "$patch"
+    fi
+    # Only the reviewed, checked-in driver patch may be staged here.
+    if ! git -C .deps/ch32-hal diff --cached --binary --full-index --no-ext-diff HEAD | cmp -s - "$patch"; then
+        printf 'HAL dependency does not match the reviewed patch: %s\n' "$patch" >&2
+        exit 1
+    fi
+}
+
+prepare_hal
+case "${1:-all}" in
+    hal) ;;
+    all)
+        checkout .deps/smart-keymap "${SMART_KEYMAP_SOURCE:-https://github.com/rgoulter/smart-keymap.git}" "$keymap_rev"
+        checkout .deps/smart-keyboard-config "${SMART_KEYBOARD_CONFIG_SOURCE:-https://github.com/rgoulter/smart-keyboard-config.git}" "$config_rev"
+        git -C .deps/smart-keymap diff --cached --quiet --
+        git -C .deps/smart-keyboard-config diff --cached --quiet --
+        ;;
+    *) printf 'Usage: %s [hal|all]\n' "$0" >&2; exit 2 ;;
+esac

@@ -1,0 +1,412 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index f0ca86a15887f1d7b8a1b39b6cb99479cbac1abd..63ddc686d4f20754be17a5f3c06e75db6e4aba8f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -13,6 +13,7 @@ readme = "README.md"
+ license = "MIT OR Apache-2.0"
+ 
+ [dependencies]
++usb-device = { version = "0.3.2", optional = true }
+ # Generated from ch32-rs/ch32-data 4dbf1c3afeae468195d14c8e0e2cfed0da651c77.
+ ch32-metapac = { features = [
+     "rt",
+@@ -71,6 +72,7 @@ proc-macro2 = "1.0"
+ quote = "1.0"
+ 
+ [features]
++usb-device-x035 = ["dep:usb-device"]
+ default = ["embassy", "rt", "exti"]
+ rt = ["dep:qingke-rt", "rt-wfi"]
+ highcode = ["qingke-rt/highcode"]
+diff --git a/src/otg_fs/mod.rs b/src/otg_fs/mod.rs
+index e830747ae6459c1f8bf6d02f85a4e8a79836a82a..a0e8f52842b5f04cfcc80b9625b05ede60662a01 100644
+--- a/src/otg_fs/mod.rs
++++ b/src/otg_fs/mod.rs
+@@ -67,6 +67,8 @@ use crate::usb::{Dir, EndpointDataBuffer, In, Out};
+ use crate::{interrupt, peripherals, Peri, PeripheralType, RccPeripheral};
+ 
+ pub mod endpoint;
++#[cfg(all(usb_x0fs, feature = "usb-device-x035"))]
++pub mod polling;
+ mod regs;
+ 
+ // TODO: We technically support 16, but we only allow 8 for now (0, 1-7).
+diff --git a/src/otg_fs/polling.rs b/src/otg_fs/polling.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..45f3b25255d267ceb7b474ef532d9430b4d1c891
+--- /dev/null
++++ b/src/otg_fs/polling.rs
+@@ -0,0 +1,373 @@
++//! Polled CH32X035 device controller for `usb-device`.
++//! Supports control EP0 and dedicated interrupt IN or bulk endpoints.
++//! EP4 shares EP0 DMA and is not allocated. Non-control IN and OUT never share DMA.
++//! Call `UsbDevice::poll` frequently; the peripheral interrupt is not enabled.
++
++use core::cell::RefCell;
++use core::marker::PhantomData;
++use core::sync::atomic::{compiler_fence, Ordering};
++
++use critical_section::Mutex;
++use usb_device::bus::{PollResult, UsbBus};
++use usb_device::endpoint::{EndpointAddress, EndpointType};
++use usb_device::{UsbDirection, UsbError};
++
++use super::{
++    regs, validate_dma_region, Config, EndpointDataBuffer, EpRxResponse, EpTxResponse, Instance, SealedInstance,
++    UsbToken,
++};
++use crate::gpio::{Pin, Pull};
++use crate::interrupt::typelevel::Interrupt;
++use crate::peripheral::SealedRccPeripheral;
++use crate::peripherals::USBFS;
++use crate::Peri;
++
++const PACKET: usize = 64;
++
++struct State<const COUNT: usize> {
++    dma: usize,
++    busy: [bool; COUNT],
++    in_toggle: [bool; COUNT],
++    out_toggle: [bool; COUNT],
++    in_stall: [bool; COUNT],
++    out_stall: [bool; COUNT],
++    rx: [u8; PACKET],
++    pending_rx: Option<(usize, bool)>,
++    pending_out: [Option<usize>; COUNT],
++}
++
++impl<const COUNT: usize> State<COUNT> {
++    fn new(dma: usize) -> Self {
++        Self {
++            dma,
++            busy: [false; COUNT],
++            in_toggle: [false; COUNT],
++            out_toggle: [false; COUNT],
++            in_stall: [false; COUNT],
++            out_stall: [false; COUNT],
++            rx: [0; PACKET],
++            pending_rx: None,
++            pending_out: [None; COUNT],
++        }
++    }
++
++    fn ptr(&self, ep: usize) -> *mut u8 {
++        (self.dma + ep * PACKET) as *mut u8
++    }
++}
++
++pub struct Bus<'d, const COUNT: usize = 3> {
++    _owner: PhantomData<&'d mut [EndpointDataBuffer<PACKET>; COUNT]>,
++    state: Mutex<RefCell<State<COUNT>>>,
++    in_max: [u16; COUNT],
++    out_max: [u16; COUNT],
++    config: Config,
++}
++
++impl<'d, const COUNT: usize> Bus<'d, COUNT> {
++    pub fn new(
++        _usb: Peri<'d, USBFS>,
++        dp: Peri<'d, impl Pin>,
++        dm: Peri<'d, impl Pin>,
++        buffers: &'d mut [EndpointDataBuffer<PACKET>; COUNT],
++        config: Config,
++    ) -> Self {
++        const { assert!(COUNT >= 1 && COUNT <= 8) };
++        <USBFS as Instance>::Interrupt::disable();
++        USBFS::enable_and_reset();
++        dp.set_as_input(Pull::Up);
++        dm.set_as_input(Pull::None);
++        let (base, size) = EndpointDataBuffer::slice_as_mut_ptr(buffers);
++        validate_dma_region(base as usize, size);
++        Self {
++            _owner: PhantomData,
++            state: Mutex::new(RefCell::new(State::new(base as usize))),
++            in_max: [0; COUNT],
++            out_max: [0; COUNT],
++            config,
++        }
++    }
++
++    fn with_state<R>(&self, f: impl FnOnce(&mut State<COUNT>) -> R) -> R {
++        critical_section::with(|cs| f(&mut self.state.borrow_ref_mut(cs)))
++    }
++}
++
++impl<const COUNT: usize> UsbBus for Bus<'_, COUNT> {
++    fn alloc_ep(
++        &mut self,
++        dir: UsbDirection,
++        addr: Option<EndpointAddress>,
++        kind: EndpointType,
++        max: u16,
++        _interval: u8,
++    ) -> usb_device::Result<EndpointAddress> {
++        if max == 0 || max > PACKET as u16 {
++            return Err(UsbError::EndpointOverflow);
++        }
++        let free = |i: usize| i != 0 && i != 4 && i < COUNT && self.in_max[i] == 0 && self.out_max[i] == 0;
++        let index = match (kind, addr) {
++            (EndpointType::Control, Some(a)) if a.index() == 0 && a.direction() == dir => 0,
++            (EndpointType::Interrupt | EndpointType::Bulk, Some(a)) if a.direction() == dir && free(a.index()) => {
++                a.index()
++            }
++            (EndpointType::Interrupt | EndpointType::Bulk, None) => {
++                (1..COUNT).find(|&i| free(i)).ok_or(UsbError::EndpointOverflow)?
++            }
++            _ => return Err(UsbError::InvalidEndpoint),
++        };
++        let slot = match dir {
++            UsbDirection::In => &mut self.in_max[index],
++            UsbDirection::Out => &mut self.out_max[index],
++        };
++        if *slot != 0 {
++            return Err(UsbError::InvalidEndpoint);
++        }
++        *slot = max;
++        Ok(EndpointAddress::from_parts(index, dir))
++    }
++
++    fn enable(&mut self) {
++        let r = USBFS::regs();
++        regs::reset_sie(r);
++        crate::internal::delay::block_for_us(10);
++        regs::clear_ctrl(r);
++        crate::pac::AFIO.ctlr().modify(|w| {
++            w.set_usb_phy_v33(self.config.usb_phy_v33);
++            w.set_udp_pue(0);
++            w.set_udm_pue(0);
++            w.set_usb_ioen(true);
++        });
++        regs::save_pull_up(self.config.udp_pue);
++        // No CPU interrupt is needed; the main loop reads the flags.
++        regs::enter_device_mode(r);
++        self.reset();
++        regs::enable_port(r);
++        regs::set_pull_up(r, true);
++    }
++
++    fn reset(&self) {
++        self.with_state(|s| {
++            *s = State::new(s.dma);
++            let r = USBFS::regs();
++            regs::set_device_address(r, 0);
++            for ep in (0..COUNT).filter(|&ep| ep != 4) {
++                regs::set_ep_dma(r, ep, s.ptr(ep) as u32);
++                regs::ep_tx_ctrl_write(r, ep, false, EpTxResponse::NAK);
++                regs::ep_rx_ctrl_write(
++                    r,
++                    ep,
++                    false,
++                    if self.out_max[ep] != 0 {
++                        EpRxResponse::ACK
++                    } else {
++                        EpRxResponse::NAK
++                    },
++                );
++                if ep != 0 {
++                    regs::ep_set_enabled(r, ep, embassy_usb_driver::Direction::Out, self.out_max[ep] != 0);
++                    regs::ep_set_enabled(r, ep, embassy_usb_driver::Direction::In, self.in_max[ep] != 0);
++                }
++            }
++            regs::clear_transfer(r);
++            regs::clear_bus_rst(r);
++        });
++    }
++
++    fn set_device_address(&self, addr: u8) {
++        regs::set_device_address(USBFS::regs(), addr);
++    }
++
++    fn write(&self, addr: EndpointAddress, data: &[u8]) -> usb_device::Result<usize> {
++        let ep = addr.index();
++        if !addr.is_in() || ep >= COUNT || self.in_max[ep] == 0 {
++            return Err(UsbError::InvalidEndpoint);
++        }
++        if data.len() > usize::from(self.in_max[ep]) {
++            return Err(UsbError::BufferOverflow);
++        }
++        self.with_state(|s| {
++            let r = USBFS::regs();
++            if s.busy[ep] || s.in_stall[ep] || (ep == 0 && regs::int_fg(r).transfer) {
++                return Err(UsbError::WouldBlock);
++            }
++            // DMA storage is exclusively lent to this driver. The endpoint
++            // stays NAK until the copy and length write are complete.
++            for (i, b) in data.iter().copied().enumerate() {
++                unsafe { s.ptr(ep).add(i).write_volatile(b) };
++            }
++            compiler_fence(Ordering::Release);
++            s.busy[ep] = true;
++            regs::set_ep_t_len(r, ep, data.len() as u16);
++            regs::ep_tx_ctrl_write(r, ep, s.in_toggle[ep], EpTxResponse::ACK);
++            Ok(data.len())
++        })
++    }
++
++    fn read(&self, addr: EndpointAddress, data: &mut [u8]) -> usb_device::Result<usize> {
++        let ep = addr.index();
++        if addr.is_in() || ep >= COUNT || self.out_max[ep] == 0 {
++            return Err(UsbError::InvalidEndpoint);
++        }
++        self.with_state(|s| {
++            let len = if ep == 0 {
++                s.pending_rx.map(|(len, _)| len)
++            } else {
++                s.pending_out[ep]
++            }
++            .ok_or(UsbError::WouldBlock)?;
++            if len > data.len() {
++                return Err(UsbError::BufferOverflow);
++            }
++            if ep == 0 {
++                data[..len].copy_from_slice(&s.rx[..len]);
++                s.pending_rx = None;
++            } else {
++                // OUT owns this DMA buffer exclusively and stays NAK until consumed.
++                compiler_fence(Ordering::Acquire);
++                for (i, byte) in data[..len].iter_mut().enumerate() {
++                    *byte = unsafe { s.ptr(ep).add(i).read_volatile() };
++                }
++                s.pending_out[ep] = None;
++            }
++            regs::ep_rx_ctrl_write(USBFS::regs(), ep, s.out_toggle[ep], EpRxResponse::ACK);
++            Ok(len)
++        })
++    }
++
++    fn set_stalled(&self, addr: EndpointAddress, stalled: bool) {
++        let ep = addr.index();
++        if ep >= COUNT || ep == 4 {
++            return;
++        }
++        self.with_state(|s| {
++            let r = USBFS::regs();
++            if addr.is_in() {
++                s.in_stall[ep] = stalled;
++                s.busy[ep] = false;
++                if !stalled && ep != 0 {
++                    s.in_toggle[ep] = false;
++                }
++                regs::ep_tx_ctrl_write(
++                    r,
++                    ep,
++                    s.in_toggle[ep],
++                    if stalled {
++                        EpTxResponse::STALL
++                    } else {
++                        EpTxResponse::NAK
++                    },
++                );
++            } else if self.out_max[ep] != 0 {
++                s.out_stall[ep] = stalled;
++                if !stalled && ep != 0 {
++                    s.out_toggle[ep] = false;
++                    s.pending_out[ep] = None;
++                }
++                regs::ep_rx_ctrl_write(
++                    r,
++                    ep,
++                    s.out_toggle[ep],
++                    if stalled {
++                        EpRxResponse::STALL
++                    } else {
++                        EpRxResponse::ACK
++                    },
++                );
++            }
++        });
++    }
++
++    fn is_stalled(&self, addr: EndpointAddress) -> bool {
++        self.with_state(|s| {
++            if addr.is_in() {
++                s.in_stall.get(addr.index()).copied().unwrap_or(false)
++            } else {
++                s.out_stall.get(addr.index()).copied().unwrap_or(false)
++            }
++        })
++    }
++
++    fn suspend(&self) {}
++    fn resume(&self) {}
++
++    fn poll(&self) -> PollResult {
++        self.with_state(|s| {
++            let r = USBFS::regs();
++            let flags = regs::int_fg(r);
++            if flags.fifo_ov {
++                regs::clear_fifo_ov(r);
++            }
++            if flags.hst_sof {
++                regs::clear_hst_sof(r);
++            }
++            if flags.bus_rst {
++                return PollResult::Reset;
++            }
++            let mut complete = 0;
++            if flags.transfer {
++                let st = regs::int_st(r);
++                let ep = usize::from(st.ep);
++                match st.token {
++                    UsbToken::SETUP => {
++                        regs::ep_tx_ctrl_write(r, 0, true, EpTxResponse::NAK);
++                        regs::ep_rx_ctrl_write(r, 0, true, EpRxResponse::NAK);
++                        s.busy[0] = false;
++                        s.in_stall[0] = false;
++                        s.out_stall[0] = false;
++                        s.in_toggle[0] = true;
++                        s.out_toggle[0] = true;
++                        compiler_fence(Ordering::Acquire);
++                        for i in 0..8 {
++                            s.rx[i] = unsafe { s.ptr(0).add(i).read_volatile() };
++                        }
++                        s.pending_rx = Some((8, true));
++                    }
++                    UsbToken::OUT if ep == 0 && st.tog_ok => {
++                        let len = usize::from(regs::rx_len(r)).min(PACKET);
++                        regs::ep_rx_ctrl_set_res(r, 0, EpRxResponse::NAK);
++                        s.out_toggle[0] = !s.out_toggle[0];
++                        compiler_fence(Ordering::Acquire);
++                        for i in 0..len {
++                            s.rx[i] = unsafe { s.ptr(0).add(i).read_volatile() };
++                        }
++                        s.pending_rx = Some((len, false));
++                    }
++                    UsbToken::OUT if ep < COUNT && self.out_max[ep] != 0 && st.tog_ok => {
++                        regs::ep_rx_ctrl_set_res(r, ep, EpRxResponse::NAK);
++                        s.out_toggle[ep] = !s.out_toggle[ep];
++                        s.pending_out[ep] = Some(usize::from(regs::rx_len(r)).min(PACKET));
++                    }
++                    UsbToken::IN if ep < COUNT && s.busy[ep] => {
++                        regs::ep_tx_ctrl_set_res(r, ep, EpTxResponse::NAK);
++                        s.busy[ep] = false;
++                        s.in_toggle[ep] = !s.in_toggle[ep];
++                        complete = 1 << ep;
++                    }
++                    _ => {}
++                }
++                regs::clear_transfer(r);
++            }
++            let ep_out = s.pending_out.iter().enumerate().fold(
++                u16::from(matches!(s.pending_rx, Some((_, false)))),
++                |bits, (ep, pending)| bits | (u16::from(pending.is_some()) << ep),
++            );
++            if s.pending_rx.is_some() || ep_out != 0 || complete != 0 {
++                PollResult::Data {
++                    ep_out,
++                    ep_in_complete: complete,
++                    ep_setup: u16::from(matches!(s.pending_rx, Some((_, true)))),
++                }
++            } else if flags.suspend {
++                regs::clear_suspend(r);
++                if regs::is_suspended(r) {
++                    PollResult::Suspend
++                } else {
++                    PollResult::Resume
++                }
++            } else {
++                PollResult::None
++            }
++        })
++    }
++}
