@@ -2,11 +2,17 @@
 # Link an existing Smart Keymap archive and generate the raw flash image.
 set -eu
 
-if [ "$#" -ne 2 ]; then
-    printf 'Usage: %s {hid|cdc} KEYMAP_LIBRARY_DIRECTORY\n' "$0" >&2
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+    printf 'Usage: %s {hid|cdc} KEYMAP_LIBRARY_DIRECTORY [reference]\n' "$0" >&2
     exit 2
 fi
 profile=$1
+label=${3:-}
+case "$label" in
+    "") ;;
+    reference) ;;
+    *) printf 'Unknown output label: %s\n' "$label" >&2; exit 2 ;;
+esac
 keymap=$(CDPATH= cd -- "$2" && pwd)
 case "$profile" in
     hid) set -- ;;
@@ -22,7 +28,7 @@ cargo build --locked -j1 --release "$@"
 host=$(rustc -vV | sed -n 's/^host: //p')
 tools="$(rustc --print sysroot)/lib/rustlib/$host/bin"
 elf=target/riscv32imc-unknown-none-elf/release/ch32x-keyboard-firmware
-output="target/flash/ch32x-48-rev1-$profile"
+output="target/flash/ch32x-48-rev1-$profile${label:+-$label}"
 mkdir -p target/flash
 cp "$elf" "$output.elf"
 "$tools/llvm-objcopy" -O binary "$output.elf" "$output.bin"

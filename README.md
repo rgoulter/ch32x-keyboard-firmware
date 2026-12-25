@@ -10,7 +10,7 @@ An optional CDC interface provides diagnostic counters alongside the HID interfa
 
 ## Build
 
-Install Rust via rustup, Just, and Nickel 1.17.0.
+Install Rust via rustup, Just, Nickel 1.17.0 and a host C linker (e.g. GCC).
 The toolchain file pins the Rust nightly, both RISC-V targets, and LLVM tools.
 From this repository:
 
@@ -78,7 +78,8 @@ claimed to be identical to the tested image until the board is retested.
 For reproducing the link against the previously tested archive, use
 `just build-reference hid /absolute/path/to/keymap-lib` (or `cdc`).
 The directory must contain `libsmart_keymap.a`.
-The resulting image is written to the matching profile output path.
+The resulting image is written with a `-reference` suffix so it cannot overwrite
+a source-built image.
 
 The next hardware milestone is to flash the source-built HID image and check
 typing, tap-hold, consumer/mouse reports and BOOT, then repeat with CDC enabled.

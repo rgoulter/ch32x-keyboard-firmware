@@ -31,7 +31,7 @@ build-cdc: keymap
 # Rebuild against an explicitly supplied archive (e.g. the bench reference).
 build-reference profile library_directory:
     ./scripts/prepare-deps hal
-    ./scripts/build-firmware "{{profile}}" "{{library_directory}}"
+    ./scripts/build-firmware "{{profile}}" "{{library_directory}}" reference
 
 fmt-check:
     rustfmt --edition 2021 --check src/main.rs tests/host.rs build.rs
