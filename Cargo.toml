@@ -1,0 +1,31 @@
+[package]
+name = "ch32x-keyboard-firmware"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+default = []
+sync-usb-cdc = ["dep:usbd-serial", "usb-device/control-buffer-256"]
+
+[dependencies]
+ch32-hal = { path = ".deps/ch32-hal", features = [
+    "ch32x035f7p6",
+    "memory-x",
+    "embassy",
+    "rt",
+    "time-driver-tim2",
+    "usb-device-x035",
+] }
+embassy-time = "0.5.1"
+qingke-rt = "0.8.4"
+panic-halt = "1.0"
+usb-device = "0.3.2"
+usbd-hid = "0.10.2"
+usbd-serial = { version = "0.2.2", optional = true }
+
+[profile.release]
+strip = false
+lto = true
+opt-level = "z"

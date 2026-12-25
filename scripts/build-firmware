@@ -1,0 +1,30 @@
+#!/usr/bin/env sh
+# Link an existing Smart Keymap archive and generate the raw flash image.
+set -eu
+
+if [ "$#" -ne 2 ]; then
+    printf 'Usage: %s {hid|cdc} KEYMAP_LIBRARY_DIRECTORY\n' "$0" >&2
+    exit 2
+fi
+profile=$1
+keymap=$(CDPATH= cd -- "$2" && pwd)
+case "$profile" in
+    hid) set -- ;;
+    cdc) set -- --features sync-usb-cdc ;;
+    *) printf 'Unknown profile: %s\n' "$profile" >&2; exit 2 ;;
+esac
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+export SMART_KEYMAP_LIB_DIR="$keymap"
+export CARGO_TARGET_DIR="$root/target"
+cargo build --locked -j1 --release "$@"
+
+host=$(rustc -vV | sed -n 's/^host: //p')
+tools="$(rustc --print sysroot)/lib/rustlib/$host/bin"
+elf=target/riscv32imc-unknown-none-elf/release/ch32x-keyboard-firmware
+output="target/flash/ch32x-48-rev1-$profile"
+mkdir -p target/flash
+cp "$elf" "$output.elf"
+"$tools/llvm-objcopy" -O binary "$output.elf" "$output.bin"
+"$tools/llvm-size" "$output.elf"
+printf 'Flash image: %s/%s.bin\n' "$root" "$output"
