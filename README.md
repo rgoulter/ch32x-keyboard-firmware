@@ -25,6 +25,8 @@ and generates a Smart Keymap static library; the firmware uses Cargo's lockfile.
 Set `SMART_KEYMAP_CUSTOM_KEYMAP` to an absolute path to use a different
 48-key Nickel keymap with the same electrical matrix.
 The default is the pinned smart-keyboard-config ortho-4x12 keymap.
+Keymap generation allows up to 300 seconds by default; set
+`SMART_KEYMAP_NICKEL_TIMEOUT_SECS` to adjust this for slower hosts.
 The matrix routing in `src/board.rs` and GPIO assignments in `src/main.rs` are specific to
 CH32X-48 rev 1; other board revisions require their own board configuration.
 
