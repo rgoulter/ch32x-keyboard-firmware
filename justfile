@@ -11,11 +11,13 @@ prepare:
     ./scripts/prepare-deps
 
 # Host tests exercise matrix debounce, report queuing, and the CDC protocol.
-test:
+test: prepare
     mkdir -p target/host-tests
-    rustc --edition 2021 --cfg 'feature="board-rev1"' --test tests/host.rs -o target/host-tests/keyboard-rev1
+    ./scripts/generate-board rev1 target/boards/rev1.rs
+    ./scripts/generate-board rev2025-2 target/boards/rev2025-2.rs
+    BOARD_RS="{{justfile_directory()}}/target/boards/rev1.rs" rustc --edition 2021 --cfg 'feature="board-rev1"' --test tests/host.rs -o target/host-tests/keyboard-rev1
     target/host-tests/keyboard-rev1
-    rustc --edition 2021 --cfg 'feature="board-rev2025-2"' --test tests/host.rs -o target/host-tests/keyboard-rev2025-2
+    BOARD_RS="{{justfile_directory()}}/target/boards/rev2025-2.rs" rustc --edition 2021 --cfg 'feature="board-rev2025-2"' --test tests/host.rs -o target/host-tests/keyboard-rev2025-2
     target/host-tests/keyboard-rev2025-2
 
 # Generate Smart Keymap for the configured 48-key layout.
@@ -32,7 +34,7 @@ build-cdc board="rev1": keymap
 
 # Rebuild against an explicitly supplied archive (e.g. the bench reference).
 build-reference profile library_directory board="rev1":
-    ./scripts/prepare-deps hal
+    ./scripts/prepare-deps
     BOARD="{{board}}" ./scripts/build-firmware "{{profile}}" "{{library_directory}}" reference
 
 fmt-check:

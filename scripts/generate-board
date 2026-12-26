@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+# Generate a Rust board module from the pinned Smart Keymap board definition.
+set -eu
+
+if [ "$#" -ne 2 ]; then
+    printf 'Usage: %s BOARD OUTPUT\n' "$0" >&2
+    exit 2
+fi
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+config="$root/.deps/smart-keyboard-config/keyboards"
+case "$1" in
+    rev1) definition="$config/ch32x-48.ncl" ;;
+    rev2025-2) definition="$config/ch32x-48/rev2025_2.ncl" ;;
+    *) printf 'Unknown board: %s\n' "$1" >&2; exit 2 ;;
+esac
+
+ncl="$root/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl"
+mkdir -p "$(dirname -- "$2")"
+# Write only after successful evaluation, so a failed export cannot leave a
+# partially generated Rust module at the build input path.
+tmp=$(mktemp "$2.XXXXXX")
+trap 'rm -f "$tmp"' EXIT HUP INT TERM
+nickel export --format text --import-path "$ncl" \
+    "$ncl/keyboard/gpio.ncl" "$definition" "$root/ncl/board-codegen.ncl" \
+    --field board_rs > "$tmp"
+if ! cmp -s "$tmp" "$2"; then
+    mv "$tmp" "$2"
+fi

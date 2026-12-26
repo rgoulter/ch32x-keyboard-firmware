@@ -5,6 +5,11 @@ fn main() {
     println!("cargo:rustc-link-arg-bins=--nmagic");
     println!("cargo:rustc-link-arg-bins=-Tlink.x");
 
+    println!("cargo:rerun-if-env-changed=BOARD_RS");
+    let board = PathBuf::from(env::var_os("BOARD_RS").expect("generate a board with 'just build'"));
+    assert!(board.is_file(), "missing {}", board.display());
+    println!("cargo:rerun-if-changed={}", board.display());
+
     // The same prebuilt C ABI that the board-tested firmware used.
     println!("cargo:rerun-if-env-changed=SMART_KEYMAP_LIB_DIR");
     let directory = PathBuf::from(

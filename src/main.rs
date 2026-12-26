@@ -46,7 +46,6 @@ const CONSUMER_DESCRIPTOR: &[u8] = &[
     0x04, 0x81, 0x00, 0xc0,
 ];
 
-#[cfg(feature = "board-rev1")]
 fn reclaim_swd_for_matrix() {
     // KEYBOARD_DISABLE_SWD from the rev 1 firmware: PA6/PA7 are matrix pins,
     // so release them from the debug function (PCFR1 SW_CFG = 0b100).
@@ -102,54 +101,7 @@ fn main() -> ! {
         ..Default::default()
     });
 
-    #[cfg(feature = "board-rev1")]
-    let mut drive_pins = [
-        Output::new(p.PB1, Level::High, Speed::Low),
-        Output::new(p.PA6, Level::High, Speed::Low),
-        Output::new(p.PA9, Level::High, Speed::Low),
-        Output::new(p.PA0, Level::High, Speed::Low),
-        Output::new(p.PC3, Level::High, Speed::Low),
-        Output::new(p.PA10, Level::High, Speed::Low),
-        Output::new(p.PA11, Level::High, Speed::Low),
-    ];
-    #[cfg(feature = "board-rev1")]
-    let sense_pins = [
-        Input::new(p.PA4, Pull::Up),
-        Input::new(p.PC19, Pull::Up),
-        Input::new(p.PA3, Pull::Up),
-        Input::new(p.PA2, Pull::Up),
-        Input::new(p.PA1, Pull::Up),
-        Input::new(p.PC18, Pull::Up),
-        Input::new(p.PA7, Pull::Up),
-    ];
-    #[cfg(feature = "board-rev1")]
-    let mut board_led = Output::new(p.PA5, Level::Low, Speed::Low);
-
-    // Rev 2025.2 has diodes facing the rows; drive rows and read columns.
-    #[cfg(feature = "board-rev2025-2")]
-    let mut drive_pins = [
-        Output::new(p.PA8, Level::High, Speed::Low),
-        Output::new(p.PA2, Level::High, Speed::Low),
-        Output::new(p.PA4, Level::High, Speed::Low),
-        Output::new(p.PA6, Level::High, Speed::Low),
-    ];
-    #[cfg(feature = "board-rev2025-2")]
-    let sense_pins = [
-        Input::new(p.PB11, Pull::Up),
-        Input::new(p.PB10, Pull::Up),
-        Input::new(p.PB9, Pull::Up),
-        Input::new(p.PB8, Pull::Up),
-        Input::new(p.PB7, Pull::Up),
-        Input::new(p.PB6, Pull::Up),
-        Input::new(p.PA23, Pull::Up),
-        Input::new(p.PA22, Pull::Up),
-        Input::new(p.PA20, Pull::Up),
-        Input::new(p.PA19, Pull::Up),
-        Input::new(p.PA18, Pull::Up),
-        Input::new(p.PA17, Pull::Up),
-    ];
-    #[cfg(feature = "board-rev2025-2")]
-    let mut board_led = Output::new(p.PB12, Level::Low, Speed::Low);
+    let (mut drive_pins, sense_pins, mut board_led) = board::board_pins!(p);
 
     // Holding SW1_1 at startup enters ROM ISP before USB starts.
     drive_pins[0].set_low();
@@ -159,8 +111,9 @@ fn main() -> ! {
     }
     drive_pins[0].set_high();
 
-    #[cfg(feature = "board-rev1")]
-    reclaim_swd_for_matrix();
+    if board::DISABLE_SWD {
+        reclaim_swd_for_matrix();
+    }
 
     unsafe {
         // Callback first, then init: the rev 1 `keyboard_init` order.
@@ -310,7 +263,9 @@ fn main() -> ! {
         }
         heartbeat += 1;
         if heartbeat == 1000 {
-            board_led.toggle();
+            if let Some(led) = board_led.as_mut() {
+                led.toggle();
+            }
             #[cfg(feature = "sync-usb-cdc")]
             if diagnostics.trace {
                 diagnostics.response(diagnostics::Command::Status, |bytes| cdc.write_packet(bytes).is_ok());

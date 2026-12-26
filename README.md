@@ -33,9 +33,10 @@ Set `SMART_KEYMAP_CUSTOM_KEYMAP` to an absolute path to use a different
 The default is the pinned smart-keyboard-config ortho-4x12 keymap.
 Keymap generation allows up to 300 seconds by default; set
 `SMART_KEYMAP_NICKEL_TIMEOUT_SECS` to adjust this for slower hosts.
-The matrix routing in `src/board.rs` and GPIO assignments in `src/main.rs` select
-the board at compile time.
-Rev 2025.2 follows the established Smart Keymap C firmware board definition.
+The build generates matrix routing, GPIO assignments and LED configuration
+from the pinned Smart Keymap Nickel board definitions.
+The board generator in `ncl/board-codegen.ncl` rejects duplicate GPIO assignments,
+invalid key indices and unsupported split transport.
 
 The generated ELF and binary images are under `target/flash/`:
 

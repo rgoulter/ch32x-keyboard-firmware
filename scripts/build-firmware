@@ -28,6 +28,8 @@ esac
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 export SMART_KEYMAP_LIB_DIR="$keymap"
+export BOARD_RS="$root/target/boards/$board.rs"
+./scripts/generate-board "$board" "$BOARD_RS"
 export CARGO_TARGET_DIR="$root/target"
 cargo build --locked -j1 --release --no-default-features --features "$board_feature" "$@"
 
