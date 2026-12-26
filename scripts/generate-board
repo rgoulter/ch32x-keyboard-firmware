@@ -10,6 +10,15 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 definition=$("$root/scripts/resolve-config" board "$1")
 
 ncl="$root/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl"
+# Select the MCU feature from the same definition that generated the GPIOs.
+mcu=$(nickel export --format text --import-path "$ncl" \
+    "$ncl/keyboard/gpio.ncl" "$definition" --field board.mcu)
+case "$mcu" in
+    *[!a-z0-9]*|"") printf 'Invalid MCU target: %s\n' "$mcu" >&2; exit 2 ;;
+    ch32x03*) ;;
+    *) printf 'Unsupported MCU target: %s\n' "$mcu" >&2; exit 2 ;;
+esac
+
 mkdir -p "$(dirname -- "$2")"
 # Write only after successful evaluation, so a failed export cannot leave a
 # partially generated Rust module at the build input path.
@@ -22,11 +31,4 @@ if ! cmp -s "$tmp" "$2"; then
     mv "$tmp" "$2"
 fi
 
-# Select the MCU feature from the same definition that generated the GPIOs.
-mcu=$(nickel export --format text --import-path "$ncl" \
-    "$ncl/keyboard/gpio.ncl" "$definition" --field board.mcu)
-case "$mcu" in
-    *[!a-z0-9]*|"") printf 'Invalid MCU target: %s\n' "$mcu" >&2; exit 2 ;;
-    ch32x03*) printf '%s\n' "$mcu" ;;
-    *) printf 'Unsupported MCU target: %s\n' "$mcu" >&2; exit 2 ;;
-esac
+printf '%s\n' "$mcu"

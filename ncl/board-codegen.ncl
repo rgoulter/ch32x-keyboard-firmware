@@ -59,6 +59,10 @@ let C = import "keyboard/contracts.ncl" in
     in
     if split.enabled then
       std.fail_with "Split matrix transport is not supported by this firmware"
+    else if matrix.key_count <= 0 || matrix.key_count > 32768 || std.array.length drive_pins == 0 || std.array.length sense_pins == 0 then
+      std.fail_with "Board must have a nonempty matrix and key count representable by i16 indices"
+    else if std.array.any (fun pin => pin == "PC16" || pin == "PC17") pin_names then
+      std.fail_with "PC16 and PC17 are reserved for USB"
     else if !(std.array.all (fun name => std.array.length (std.array.filter (fun p => p == name) pin_names) == 1) pin_names) then
       std.fail_with "Board assigns a GPIO pin more than once"
     else if (std.array.length populated != matrix.key_count) || !(std.array.all (fun index => std.array.length (std.array.filter (fun i => i == index) populated) == 1) (std.array.range 0 matrix.key_count)) then
