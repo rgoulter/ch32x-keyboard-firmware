@@ -6,10 +6,9 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 mkdir -p .deps
 
-hal_rev=96c231361875790bf6aeb04f117b2aec967a3f2b
+hal_rev=8c1251a8cc3437944df0c03abd439734ab628a7f
 keymap_rev=cb2f834b5494dce978b28b0d17ba7382347022da
 config_rev=11b79a52ee8c2e7308b5f5b6f9c7d66c554dcca4
-hal_patch="$root/patches/ch32-hal-polled-usb.patch"
 keymap_patch="$root/patches/smart-keymap-board-mcu.patch"
 
 checkout() {
@@ -46,7 +45,7 @@ apply_reviewed_patch() {
 
 prepare_hal() {
     checkout .deps/ch32-hal "${CH32_HAL_SOURCE:-https://github.com/rgoulter/ch32-rs--ch32-hal.git}" "$hal_rev"
-    apply_reviewed_patch .deps/ch32-hal "$hal_patch"
+    git -C .deps/ch32-hal diff --cached --quiet --
 }
 
 prepare_hal

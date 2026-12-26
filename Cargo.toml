@@ -15,11 +15,12 @@ ch32-hal = { path = ".deps/ch32-hal", features = [
     "embassy",
     "rt",
     "time-driver-tim2",
-    "usb-device-x035",
+    "usb-device",
 ] }
 embassy-time = "0.5.1"
 qingke-rt = "0.8.4"
 panic-halt = "1.0"
+static_cell = "2.1.1"
 usb-device = "0.3.2"
 usbd-hid = "0.10.2"
 usbd-serial = { version = "0.2.2", optional = true }

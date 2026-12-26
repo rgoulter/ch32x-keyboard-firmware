@@ -106,12 +106,15 @@ CDC is optional, and is intended for bench work rather than required for typing.
 ## Provenance and verification
 
 The firmware starts from the synchronous USB keyboard experiment in the ch32-hal
-fork, with the HAL pinned to `96c231361875790bf6aeb04f117b2aec967a3f2b`.
-The small HAL patch includes the polled USB driver from commits `ea92b37`,
-`3384b5c` and `efd3997`, pending independent upstream review.
-It is applied only to a disposable dependency directory, not to the original HAL
-checkout. The linker uses the HAL's CH32X035 memory region to enforce flash and
-RAM placement.
+fork, now using the reviewed polled USB driver at
+`8c1251a8cc3437944df0c03abd439734ab628a7f` on the fork's
+`x035-upstream-usb-device` bookmark (upstream PR #346).
+The checkout is unpatched and pinned to an exact commit, so the build does not
+depend on that PR being merged.
+Once upstream contains the driver, change the HAL source URL and revision in
+`scripts/prepare-deps`, refresh the Cargo lockfile, and run `just check` followed
+by the hardware regression tests.
+The linker uses the HAL's CH32X035 memory region to enforce flash and RAM placement.
 
 The earlier bench revisions `553d647` (HID-only) and `3a28cc7` (CDC)
 were hardware-tested on CH32X-48 rev 1.

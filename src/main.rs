@@ -125,12 +125,13 @@ fn main() -> ! {
     const ENDPOINTS: usize = 8;
     #[cfg(not(feature = "sync-usb-cdc"))]
     const ENDPOINTS: usize = 4;
-    let mut buffers = core::array::from_fn(|_| EndpointDataBuffer::<64>::default());
-    let allocator = usb_device::bus::UsbBusAllocator::new(Bus::<ENDPOINTS>::new(
+    static BUFFERS: static_cell::StaticCell<[EndpointDataBuffer<64>; ENDPOINTS]> = static_cell::StaticCell::new();
+    let buffers = BUFFERS.init_with(|| core::array::from_fn(|_| EndpointDataBuffer::<64>::default()));
+    let allocator = usb_device::bus::UsbBusAllocator::new(Bus::<ENDPOINTS>::new_with_config(
         p.USBFS,
         p.PC17,
         p.PC16,
-        &mut buffers,
+        buffers,
         phy_config(),
     ));
     let mut keyboard = HIDClass::new_ep_in(&allocator, KEYBOARD_DESCRIPTOR, 1);
