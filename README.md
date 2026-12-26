@@ -7,6 +7,7 @@ Both CH32X-48 board revisions have a 4 × 12 ortholinear layout.
 
 - `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 48 populated switches.
 - `ch32x-48/rev2025.2`: LQFP-48, 4 × 12 electrical matrix, CH32X035C8T6.
+
 The HID-only build provides keyboard, mouse and consumer reports.
 An optional CDC interface provides diagnostic counters alongside the HID interfaces.
 
@@ -28,7 +29,7 @@ Without arguments, the build targets `ch32x-48` and `ortho-4x12`.
 
 The first build fetches the exact dependencies listed in `scripts/prepare-deps`
 and generates a Smart Keymap static library; the firmware uses Cargo's lockfile.
-Pass a 48-key Nickel keymap as the second argument, for example:
+Pass a 48-key Nickel keymap as the second argument,for example:
 
 ```sh
 just build ch32x-48/rev2025.2 /absolute/path/to/keymap.ncl
@@ -51,10 +52,10 @@ An identifier such as `ch32x-48/rev2025.2` searches for
 A keymap identifier such as `ortho-4x12` searches for `ortho-4x12.ncl`
 or `ortho-4x12/keymap.ncl` (Rust keymaps are also accepted).
 An absolute filename or explicit relative filename beginning with `./` or `../`
- bypasses search.
+bypasses search.
 
 Board definitions provide `board.mcu` as the ch32-hal chip feature,
- for example `"ch32x035c8t6"`.
+for example `"ch32x035c8t6"`.
 Cargo selects the MCU from the board definition, independently of its filename.
 Custom boards must use a supported CH32X target and a supported matrix configuration.
 Keymap generation allows up to 300 seconds by default; set
@@ -73,7 +74,7 @@ The generated ELF and binary images are under `target/flash/`:
 
 Artifact names use the selected identifiers with slashes replaced by hyphens.
 For explicit filenames they use the filename stem (or the containing directory
- for `board.ncl`, `keymap.ncl` and `keymap.rs`).
+for `board.ncl`, `keymap.ncl` and `keymap.rs`).
 Rebuild after switching search paths or editing a definition.
 
 `just check` runs formatting, host tests and both firmware profiles for each board.
@@ -101,7 +102,18 @@ select a different image.
 
 Use the binary corresponding to the hardware's board revision.
 Choose the CDC binary instead to enable diagnostics.
-CDC is optional, and is intended for bench work rather than required for typing.
+CDC is optional and intended for bench work.
+
+### USB diagnostics
+
+Open the CDC serial port with DTR asserted (for example, with `tio`).
+Send one command per USB packet, optionally followed by a newline:
+
+- `i`: protocol identity.
+- `?`: hexadecimal scan ticks, ticks stalled by the report queue, and dropped diagnostic responses.
+- `+` / `-`: enable or disable periodic status once per 1,000 scan ticks.
+
+Diagnostic writes do not block typing. Periodic output stops when DTR is cleared.
 
 ## Provenance and verification
 
@@ -131,8 +143,8 @@ The directory must contain `libsmart_keymap.a`.
 The resulting image is written with a `-reference` suffix so it cannot overwrite
 a source-built image.
 
-The source-built rev 2025.2 HID image at `69f6665` was flashed on the LQFP-48
-board and typing was confirmed.
+The source-built rev 2025.2 HID image at `ca7589c`, using the reviewed HAL driver,
+was flashed on the LQFP-48 board and typing was confirmed.
 Retest the generated board firmware on both physical boards, including tap-hold,
 consumer/mouse reports and BOOT, then repeat with CDC enabled.
 

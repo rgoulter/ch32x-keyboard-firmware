@@ -45,7 +45,7 @@ impl Diagnostics {
 
     pub fn response(&mut self, command: Command, send: impl FnOnce(&[u8]) -> bool) {
         let sent = match command {
-            Command::Identity => send(b"ch32x-48-rev1 smart-keymap/rev1 sync-cdc/v1\r\n"),
+            Command::Identity => send(b"ch32x smart-keymap sync-cdc/v1\r\n"),
             Command::Status => {
                 let mut line = *b"ticks=00000000 stalled=00000000 dropped=00000000\r\n";
                 hex(&mut line[6..14], self.ticks);
@@ -67,6 +67,16 @@ fn hex(out: &mut [u8], value: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_describes_the_protocol_not_a_specific_board() {
+        let mut diagnostics = Diagnostics::new();
+        assert_eq!(diagnostics.command(b"i"), Some(Command::Identity));
+        diagnostics.response(Command::Identity, |line| {
+            assert_eq!(line, b"ch32x smart-keymap sync-cdc/v1\r\n");
+            true
+        });
+    }
 
     #[test]
     fn opt_in_and_count_drops_without_retry() {

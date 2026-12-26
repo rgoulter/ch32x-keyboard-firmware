@@ -56,7 +56,7 @@ fn reclaim_swd_for_matrix() {
 fn enter_rom_isp() -> ! {
     use hal::pac::flash::regs;
     use hal::pac::{pfic, FLASH, PFIC};
-    // Same boot selection and system reset sequence as the working rev 1 firmware.
+    // Unlock boot mode, select the ROM ISP region, and reset the core.
     for key in [0x45670123, 0xcdef89ab] {
         FLASH.keyr().write_value(regs::Keyr(key));
     }
@@ -72,14 +72,14 @@ fn enter_rom_isp() -> ! {
     }
 }
 
-// Keymap bootloader callback: same reset path as the rev 1 firmware.
+// The C ABI callback enters the same ROM ISP path as the startup switch.
 unsafe extern "C" fn reset_to_bootloader() {
     enter_rom_isp();
 }
 
 fn phy_config() -> hal::usbfs::Config {
-    // Same PVD selection as the CH32X-48 Embassy proof. X035 PWR
-    // is not yet exposed by the PAC.
+    // Select the USB PHY and pull-up settings from the MCU supply voltage.
+    // The CH32X035 PWR registers are not exposed by this PAC.
     use core::ptr::{read_volatile, write_volatile};
     hal::pac::RCC.apb1pcenr().modify(|w| w.set_pwren(true));
     let ctl = 0x4000_7000 as *mut u32;
@@ -243,7 +243,7 @@ fn main() -> ! {
             drive.set_high();
         }
         debouncer.update(&raw, |index, pressed| unsafe {
-            keymap_register_input_event(KeymapInputEvent::from_key_state(index as u32, pressed));
+            keymap_register_input_event(KeymapInputEvent::from_key_state(index as u16, pressed));
         });
         // Match the tested branch: preserve short edges while writes are
         // busy, and stop pulling keymap reports if the bounded queue fills.

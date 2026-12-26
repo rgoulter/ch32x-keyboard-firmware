@@ -23,7 +23,8 @@ if ! cmp -s "$tmp" "$2"; then
 fi
 
 # Select the MCU feature from the same definition that generated the GPIOs.
-mcu=$(nickel export --format text --import-path "$ncl"     "$ncl/keyboard/gpio.ncl" "$definition" --field board.mcu)
+mcu=$(nickel export --format text --import-path "$ncl" \
+    "$ncl/keyboard/gpio.ncl" "$definition" --field board.mcu)
 case "$mcu" in
     *[!a-z0-9]*|"") printf 'Invalid MCU target: %s\n' "$mcu" >&2; exit 2 ;;
     ch32x03*) printf '%s\n' "$mcu" ;;

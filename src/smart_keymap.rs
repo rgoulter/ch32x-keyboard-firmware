@@ -1,6 +1,5 @@
 //! Smart Keymap C ABI for a statically linked keymap.
 //! The archive must provide the declared functions with the report layouts below.
-#![allow(non_snake_case, non_camel_case_types)]
 
 pub const KEYMAP_CALLBACK_BOOTLOADER: u8 = 1;
 pub const KEYMAP_HID_REPORT_KEYBOARD_LEN: usize = 8;
@@ -24,14 +23,14 @@ pub struct KeymapInputEvent {
 }
 
 impl KeymapInputEvent {
-    pub fn from_key_state(index: u32, pressed: bool) -> Self {
+    pub fn from_key_state(index: u16, pressed: bool) -> Self {
         Self {
             event_type: if pressed {
                 KeymapInputEventType::KeymapEventPress
             } else {
                 KeymapInputEventType::KeymapEventRelease
             },
-            value: index as u16,
+            value: index,
         }
     }
 }
@@ -42,12 +41,7 @@ mod tests {
 
     #[test]
     fn maps_key_state_to_the_ffi_event() {
-        for (index, pressed, event_type, value) in [
-            (0, true, 0, 0),
-            (47, false, 1, 47),
-            (65535, false, 1, 65535),
-            (65536, true, 0, 0),
-        ] {
+        for (index, pressed, event_type, value) in [(0, true, 0, 0), (47, false, 1, 47), (65535, false, 1, 65535)] {
             let event = KeymapInputEvent::from_key_state(index, pressed);
             assert_eq!((event.event_type as u32, event.value), (event_type, value));
         }
