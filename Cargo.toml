@@ -21,6 +21,8 @@ embassy-time = "0.5.1"
 qingke-rt = "0.8.4"
 panic-halt = "1.0"
 static_cell = "2.1.1"
+# StaticCell uses atomic CAS; the CH32X RISC-V target supplies it via critical sections.
+portable-atomic = { version = "1", features = ["critical-section"] }
 usb-device = "0.3.2"
 usbd-hid = "0.10.2"
 usbd-serial = { version = "0.2.2", optional = true }
