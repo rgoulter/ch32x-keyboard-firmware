@@ -8,7 +8,7 @@ mod diagnostics;
 mod reports;
 mod smart_keymap;
 
-use board::{KEYMAP_INDICES, KEY_COUNT};
+use board::{key_index, KEY_COUNT};
 use ch32_hal as hal;
 use embassy_time::{Duration, Instant};
 use hal::gpio::{Input, Level, Output, Pull, Speed};
@@ -46,6 +46,7 @@ const CONSUMER_DESCRIPTOR: &[u8] = &[
     0x04, 0x81, 0x00, 0xc0,
 ];
 
+#[cfg(feature = "board-rev1")]
 fn reclaim_swd_for_matrix() {
     // KEYBOARD_DISABLE_SWD from the rev 1 firmware: PA6/PA7 are matrix pins,
     // so release them from the debug function (PCFR1 SW_CFG = 0b100).
@@ -101,7 +102,8 @@ fn main() -> ! {
         ..Default::default()
     });
 
-    let mut cols = [
+    #[cfg(feature = "board-rev1")]
+    let mut drive_pins = [
         Output::new(p.PB1, Level::High, Speed::Low),
         Output::new(p.PA6, Level::High, Speed::Low),
         Output::new(p.PA9, Level::High, Speed::Low),
@@ -110,7 +112,8 @@ fn main() -> ! {
         Output::new(p.PA10, Level::High, Speed::Low),
         Output::new(p.PA11, Level::High, Speed::Low),
     ];
-    let rows = [
+    #[cfg(feature = "board-rev1")]
+    let sense_pins = [
         Input::new(p.PA4, Pull::Up),
         Input::new(p.PC19, Pull::Up),
         Input::new(p.PA3, Pull::Up),
@@ -119,17 +122,44 @@ fn main() -> ! {
         Input::new(p.PC18, Pull::Up),
         Input::new(p.PA7, Pull::Up),
     ];
+    #[cfg(feature = "board-rev1")]
     let mut board_led = Output::new(p.PA5, Level::Low, Speed::Low);
 
-    // Probe: SW1,1 held (col 0 low reaches row 0) enters the ROM ISP, before
-    // SWD is reclaimed and before USB starts.
-    cols[0].set_low();
+    // Rev 2025.2 has diodes facing the rows; drive rows and read columns.
+    #[cfg(feature = "board-rev2025-2")]
+    let mut drive_pins = [
+        Output::new(p.PA8, Level::High, Speed::Low),
+        Output::new(p.PA2, Level::High, Speed::Low),
+        Output::new(p.PA4, Level::High, Speed::Low),
+        Output::new(p.PA6, Level::High, Speed::Low),
+    ];
+    #[cfg(feature = "board-rev2025-2")]
+    let sense_pins = [
+        Input::new(p.PB11, Pull::Up),
+        Input::new(p.PB10, Pull::Up),
+        Input::new(p.PB9, Pull::Up),
+        Input::new(p.PB8, Pull::Up),
+        Input::new(p.PB7, Pull::Up),
+        Input::new(p.PB6, Pull::Up),
+        Input::new(p.PA23, Pull::Up),
+        Input::new(p.PA22, Pull::Up),
+        Input::new(p.PA20, Pull::Up),
+        Input::new(p.PA19, Pull::Up),
+        Input::new(p.PA18, Pull::Up),
+        Input::new(p.PA17, Pull::Up),
+    ];
+    #[cfg(feature = "board-rev2025-2")]
+    let mut board_led = Output::new(p.PB12, Level::Low, Speed::Low);
+
+    // Holding SW1_1 at startup enters ROM ISP before USB starts.
+    drive_pins[0].set_low();
     hal::delay::Delay.delay_us(10_000);
-    if rows[0].is_low() {
+    if sense_pins[0].is_low() {
         enter_rom_isp();
     }
-    cols[0].set_high();
+    drive_pins[0].set_high();
 
+    #[cfg(feature = "board-rev1")]
     reclaim_swd_for_matrix();
 
     unsafe {
@@ -249,16 +279,16 @@ fn main() -> ! {
         if deadline <= now {
             deadline = now + Duration::from_millis(1);
         }
-        for (col_index, col) in cols.iter_mut().enumerate() {
-            col.set_low();
+        for (drive_index, drive) in drive_pins.iter_mut().enumerate() {
+            drive.set_low();
             hal::delay::Delay.delay_us(5);
-            for (row_index, row) in rows.iter().enumerate() {
-                let index = KEYMAP_INDICES[row_index][col_index];
+            for (sense_index, sense) in sense_pins.iter().enumerate() {
+                let index = key_index(drive_index, sense_index);
                 if index >= 0 {
-                    raw[index as usize] = row.is_low();
+                    raw[index as usize] = sense.is_low();
                 }
             }
-            col.set_high();
+            drive.set_high();
         }
         debouncer.update(&raw, |index, pressed| unsafe {
             keymap_register_input_event(KeymapInputEvent::from_key_state(index as u32, pressed));

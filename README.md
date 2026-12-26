@@ -1,10 +1,12 @@
 # CH32X keyboard firmware
 
-Wired USB firmware for the CH32X035F7P6, integrating the
+Wired USB firmware for CH32X035 keyboards, integrating the
 [Smart Keymap](https://github.com/rgoulter/smart-keymap) engine with
 [ch32-hal](https://github.com/rgoulter/ch32-rs--ch32-hal).
-The first supported board is the CH32X-48 rev 1: a 7 × 7 electrical matrix
-with 48 populated switches (4 × 12 ortholinear layout).
+Both CH32X-48 board revisions have a 4 × 12 ortholinear layout.
+
+- `rev1`: 7 × 7 electrical matrix, 48 populated switches.
+- `rev2025-2`: 4 × 12 electrical matrix, CH32X035C8T6, row outputs and column inputs.
 The HID-only build provides keyboard, mouse and consumer reports.
 An optional CDC interface provides diagnostic counters alongside the HID interfaces.
 
@@ -18,7 +20,11 @@ From this repository:
 just test
 just build
 just build-cdc
+just build rev2025-2
+just build-cdc rev2025-2
 ```
+
+Without a board argument, the build targets rev 1.
 
 The first build fetches the exact dependencies listed in `scripts/prepare-deps`
 and generates a Smart Keymap static library; the firmware uses Cargo's lockfile.
@@ -27,15 +33,18 @@ Set `SMART_KEYMAP_CUSTOM_KEYMAP` to an absolute path to use a different
 The default is the pinned smart-keyboard-config ortho-4x12 keymap.
 Keymap generation allows up to 300 seconds by default; set
 `SMART_KEYMAP_NICKEL_TIMEOUT_SECS` to adjust this for slower hosts.
-The matrix routing in `src/board.rs` and GPIO assignments in `src/main.rs` are specific to
-CH32X-48 rev 1; other board revisions require their own board configuration.
+The matrix routing in `src/board.rs` and GPIO assignments in `src/main.rs` select
+the board at compile time.
+Rev 2025.2 follows the established Smart Keymap C firmware board definition.
 
 The generated ELF and binary images are under `target/flash/`:
 
 - `ch32x-48-rev1-hid.bin` (USB c0de:caf5)
 - `ch32x-48-rev1-cdc.bin` (USB c0de:caf6)
+- `ch32x-48-rev2025-2-hid.bin` (USB c0de:caf5)
+- `ch32x-48-rev2025-2-cdc.bin` (USB c0de:caf6)
 
-`just check` runs formatting, host tests and both firmware builds.
+`just check` runs formatting, host tests and both firmware profiles for each board.
 CI invokes the same recipe.
 
 For offline builds, set the dependency source variables
@@ -55,6 +64,7 @@ cd ~/github/rgoulter/smart-keyboard-config
 direnv exec . just wch-flash ~/github/rgoulter/ch32x-keyboard-firmware/target/flash/ch32x-48-rev1-hid.bin
 ```
 
+Use the binary corresponding to the hardware's board revision.
 Choose the CDC binary instead to enable diagnostics.
 CDC is optional, and is intended for bench work rather than required for typing.
 
@@ -83,5 +93,6 @@ The directory must contain `libsmart_keymap.a`.
 The resulting image is written with a `-reference` suffix so it cannot overwrite
 a source-built image.
 
-The next hardware milestone is to flash the source-built HID image and check
+The next hardware milestone is to flash the source-built HID image on each board and check
 typing, tap-hold, consumer/mouse reports and BOOT, then repeat with CDC enabled.
+The rev 2025.2 Rust build has not yet been tested on hardware.

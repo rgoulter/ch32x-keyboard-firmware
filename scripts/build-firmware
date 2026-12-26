@@ -8,6 +8,12 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
 fi
 profile=$1
 label=${3:-}
+board=${BOARD:-rev1}
+case "$board" in
+    rev1) board_feature=board-rev1 ;;
+    rev2025-2) board_feature=board-rev2025-2 ;;
+    *) printf 'Unknown board: %s\n' "$board" >&2; exit 2 ;;
+esac
 case "$label" in
     "") ;;
     reference) ;;
@@ -23,12 +29,12 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 export SMART_KEYMAP_LIB_DIR="$keymap"
 export CARGO_TARGET_DIR="$root/target"
-cargo build --locked -j1 --release "$@"
+cargo build --locked -j1 --release --no-default-features --features "$board_feature" "$@"
 
 host=$(rustc -vV | sed -n 's/^host: //p')
 tools="$(rustc --print sysroot)/lib/rustlib/$host/bin"
 elf=target/riscv32imc-unknown-none-elf/release/ch32x-keyboard-firmware
-output="target/flash/ch32x-48-rev1-$profile${label:+-$label}"
+output="target/flash/ch32x-48-$board-$profile${label:+-$label}"
 mkdir -p target/flash
 cp "$elf" "$output.elf"
 "$tools/llvm-objcopy" -O binary "$output.elf" "$output.bin"

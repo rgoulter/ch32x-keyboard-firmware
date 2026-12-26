@@ -13,27 +13,29 @@ prepare:
 # Host tests exercise matrix debounce, report queuing, and the CDC protocol.
 test:
     mkdir -p target/host-tests
-    rustc --edition 2021 --test tests/host.rs -o target/host-tests/keyboard
-    target/host-tests/keyboard
+    rustc --edition 2021 --cfg 'feature="board-rev1"' --test tests/host.rs -o target/host-tests/keyboard-rev1
+    target/host-tests/keyboard-rev1
+    rustc --edition 2021 --cfg 'feature="board-rev2025-2"' --test tests/host.rs -o target/host-tests/keyboard-rev2025-2
+    target/host-tests/keyboard-rev2025-2
 
 # Generate Smart Keymap for the configured 48-key layout.
 keymap: prepare
     cd .deps/smart-keymap && SMART_KEYMAP_NICKEL_TIMEOUT_SECS="${SMART_KEYMAP_NICKEL_TIMEOUT_SECS:-300}" SMART_KEYMAP_CUSTOM_KEYMAP="{{keymap}}" CARGO_TARGET_DIR="{{justfile_directory()}}/target/keymap" cargo build --locked --release -j1 --package smart_keymap --target riscv32imac-unknown-none-elf --no-default-features
 
 # Build the HID-only firmware (keyboard, mouse, and consumer reports).
-build: keymap
-    ./scripts/build-firmware hid "{{keymap_lib}}"
+build board="rev1": keymap
+    BOARD="{{board}}" ./scripts/build-firmware hid "{{keymap_lib}}"
 
 # Build the same firmware with opt-in USB CDC diagnostics.
-build-cdc: keymap
-    ./scripts/build-firmware cdc "{{keymap_lib}}"
+build-cdc board="rev1": keymap
+    BOARD="{{board}}" ./scripts/build-firmware cdc "{{keymap_lib}}"
 
 # Rebuild against an explicitly supplied archive (e.g. the bench reference).
-build-reference profile library_directory:
+build-reference profile library_directory board="rev1":
     ./scripts/prepare-deps hal
-    ./scripts/build-firmware "{{profile}}" "{{library_directory}}" reference
+    BOARD="{{board}}" ./scripts/build-firmware "{{profile}}" "{{library_directory}}" reference
 
 fmt-check:
     rustfmt --edition 2021 --check src/main.rs tests/host.rs build.rs
 
-check: fmt-check test build build-cdc
+check: fmt-check test build build-cdc (build "rev2025-2") (build-cdc "rev2025-2")
