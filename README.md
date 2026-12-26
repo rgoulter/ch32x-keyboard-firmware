@@ -28,8 +28,14 @@ Without a board argument, the build targets rev 1.
 
 The first build fetches the exact dependencies listed in `scripts/prepare-deps`
 and generates a Smart Keymap static library; the firmware uses Cargo's lockfile.
-Set `SMART_KEYMAP_CUSTOM_KEYMAP` to an absolute path to use a different
-48-key Nickel keymap with the same electrical matrix.
+Pass a 48-key Nickel keymap as the second argument, for example:
+
+```sh
+just build rev2025-2 /absolute/path/to/keymap.ncl
+```
+
+The `SMART_KEYMAP_CUSTOM_KEYMAP` environment variable can still override
+the default. Use a keymap matching the board's logical key count.
 The default is the pinned smart-keyboard-config ortho-4x12 keymap.
 Keymap generation allows up to 300 seconds by default; set
 `SMART_KEYMAP_NICKEL_TIMEOUT_SECS` to adjust this for slower hosts.
@@ -40,10 +46,13 @@ invalid key indices and unsupported split transport.
 
 The generated ELF and binary images are under `target/flash/`:
 
-- `ch32x-48-rev1-hid.bin` (USB c0de:caf5)
-- `ch32x-48-rev1-cdc.bin` (USB c0de:caf6)
-- `ch32x-48-rev2025-2-hid.bin` (USB c0de:caf5)
-- `ch32x-48-rev2025-2-cdc.bin` (USB c0de:caf6)
+- `ch32x-48-rev1-ortho-4x12-hid.bin` (USB c0de:caf5)
+- `ch32x-48-rev1-ortho-4x12-cdc.bin` (USB c0de:caf6)
+- `ch32x-48-rev2025-2-ortho-4x12-hid.bin` (USB c0de:caf5)
+- `ch32x-48-rev2025-2-ortho-4x12-cdc.bin` (USB c0de:caf6)
+
+The keymap name is the containing directory for `keymap.ncl` or `keymap.rs`,
+or the filename without its extension otherwise.
 
 `just check` runs formatting, host tests and both firmware profiles for each board.
 CI invokes the same recipe.
@@ -57,13 +66,16 @@ and set `CARGO_NET_OFFLINE=true` once Cargo's dependency cache is populated.
 
 Enter ROM ISP by holding SW1_1 (the first matrix position) while reconnecting USB,
 or by invoking the keymap BOOT callback.
-Use the existing smart-keyboard-config flashing recipe.
-For example, from fish on the development computer:
+To flash an existing build via the smart-keyboard-config flashing recipe:
 
-```fish
-cd ~/github/rgoulter/smart-keyboard-config
-direnv exec . just wch-flash ~/github/rgoulter/ch32x-keyboard-firmware/target/flash/ch32x-48-rev1-hid.bin
+```sh
+just flash rev2025-2
+just flash rev2025-2 /absolute/path/to/keymap.ncl cdc
 ```
+
+Set `SMART_KEYBOARD_CONFIG_FLASH_DIR` if the smart-keyboard-config checkout
+is elsewhere. This recipe uses its `wch-flash` command and does not build or
+select a different image.
 
 Use the binary corresponding to the hardware's board revision.
 Choose the CDC binary instead to enable diagnostics.

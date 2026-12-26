@@ -8,6 +8,10 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
 fi
 profile=$1
 label=${3:-}
+keymap_name=${KEYMAP_NAME:-}
+case "$keymap_name" in
+    *[!a-zA-Z0-9_.+-]*) printf 'Invalid keymap name: %s\n' "$keymap_name" >&2; exit 2 ;;
+esac
 board=${BOARD:-rev1}
 case "$board" in
     rev1) board_feature=board-rev1 ;;
@@ -36,7 +40,7 @@ cargo build --locked -j1 --release --no-default-features --features "$board_feat
 host=$(rustc -vV | sed -n 's/^host: //p')
 tools="$(rustc --print sysroot)/lib/rustlib/$host/bin"
 elf=target/riscv32imc-unknown-none-elf/release/ch32x-keyboard-firmware
-output="target/flash/ch32x-48-$board-$profile${label:+-$label}"
+output="target/flash/ch32x-48-$board${keymap_name:+-$keymap_name}-$profile${label:+-$label}"
 mkdir -p target/flash
 cp "$elf" "$output.elf"
 "$tools/llvm-objcopy" -O binary "$output.elf" "$output.bin"
