@@ -205,7 +205,7 @@ fn main() -> ! {
         if configured {
             if state.settled() {
                 if let Some(next) = pending.pop() {
-                    state.current = next;
+                    state.start(next);
                 }
             }
             if state.current.keyboard != state.acked.keyboard
@@ -213,9 +213,7 @@ fn main() -> ! {
             {
                 state.acknowledge_keyboard(state.current.keyboard);
             }
-            if (state.current.mouse != state.acked.mouse || state.current.mouse[1..] != [0; 3])
-                && mouse.push_raw_input(&state.current.mouse).is_ok()
-            {
+            if state.mouse_pending() && mouse.push_raw_input(&state.current.mouse).is_ok() {
                 state.acknowledge_mouse(state.current.mouse);
             }
             if state.current.consumer != state.acked.consumer

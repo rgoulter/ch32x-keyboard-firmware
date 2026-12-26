@@ -14,6 +14,10 @@ pub struct UsbPackets {
 }
 
 impl UsbPackets {
+    pub fn has_mouse_motion(&self) -> bool {
+        self.mouse[1..] != [0; 3]
+    }
+
     pub const RELEASED: Self = Self {
         keyboard: [0; KEYBOARD_LEN],
         consumer: [0; CONSUMER_LEN],
@@ -25,6 +29,7 @@ impl UsbPackets {
 pub struct ReportState {
     pub current: UsbPackets,
     pub acked: UsbPackets,
+    mouse_pending: bool,
 }
 
 impl ReportState {
@@ -32,12 +37,24 @@ impl ReportState {
         Self {
             current: UsbPackets::RELEASED,
             acked: UsbPackets::RELEASED,
+            mouse_pending: false,
         }
     }
 
     /// True when every interface has accepted the current snapshot.
     pub fn settled(&self) -> bool {
-        self.current == self.acked
+        self.current == self.acked && !self.mouse_pending
+    }
+
+    /// Start the next snapshot only after all interfaces have accepted the previous one.
+    pub fn start(&mut self, report: UsbPackets) {
+        assert!(self.settled());
+        self.mouse_pending = report.mouse != self.acked.mouse || report.has_mouse_motion();
+        self.current = report;
+    }
+
+    pub fn mouse_pending(&self) -> bool {
+        self.mouse_pending
     }
 
     /// Record the exact bytes handed to an endpoint. Each interface is
@@ -52,10 +69,11 @@ impl ReportState {
 
     pub fn acknowledge_mouse(&mut self, sent: [u8; MOUSE_LEN]) {
         self.acked.mouse = sent;
+        self.mouse_pending = false;
     }
 }
 
-/// Retain distinct report snapshots while USB catches up with the keymap.
+/// Retain report changes and each relative mouse movement while USB catches up.
 pub struct ReportQueue<const N: usize> {
     reports: [UsbPackets; N],
     read: usize,
@@ -78,7 +96,7 @@ impl<const N: usize> ReportQueue<N> {
     }
 
     pub fn push(&mut self, report: UsbPackets) {
-        if report == self.last {
+        if report == self.last && !report.has_mouse_motion() {
             return;
         }
         assert!(!self.full());
@@ -134,7 +152,7 @@ mod tests {
             consumer: [0xe9, 0, 0, 0],
             mouse: [1, 2, 3, 4],
         };
-        state.current = packets;
+        state.start(packets);
 
         // act and assert: each independent acknowledgement leaves the others pending.
         assert!(!state.settled());
@@ -158,6 +176,38 @@ mod tests {
         // assert: B remains pending.
         assert_eq!(state.acked.keyboard, PRESS_A);
         assert!(!state.settled());
+    }
+
+    #[test]
+    fn relative_mouse_motion_is_sent_once_per_tick_even_when_identical() {
+        // assemble: two identical movements while keyboard USB is busy.
+        let mut queue = ReportQueue::<2>::new();
+        let mut state = ReportState::new();
+        let packets = UsbPackets {
+            keyboard: PRESS_A,
+            mouse: [0, 1, 0, 0],
+            ..UsbPackets::RELEASED
+        };
+        queue.push(packets);
+        queue.push(packets);
+
+        // act: finish the mouse transfer before the keyboard transfer.
+        state.start(queue.pop().unwrap());
+        assert!(state.mouse_pending());
+        state.acknowledge_mouse(packets.mouse);
+
+        // assert: the same snapshot does not resend motion while keyboard waits.
+        assert!(!state.mouse_pending());
+        assert!(!state.settled());
+        state.acknowledge_keyboard(PRESS_A);
+        assert!(state.settled());
+
+        // The next identical snapshot must still transmit its relative motion.
+        state.start(queue.pop().unwrap());
+        assert!(state.mouse_pending());
+        state.acknowledge_mouse(packets.mouse);
+        assert!(state.settled());
+        assert_eq!(queue.pop(), None);
     }
 
     #[test]
