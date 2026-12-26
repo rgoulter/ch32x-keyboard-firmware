@@ -1,0 +1,194 @@
+diff --git a/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl/keyboard/keyboard.ncl b/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl/keyboard/keyboard.ncl
+index 1820a50ad392f3b3f3ddad3063f22838ca13afa2..aae13756e9a517d8b80fa7c08e35e4ed5c1fbb90 100644
+--- a/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl/keyboard/keyboard.ncl
++++ b/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl/keyboard/keyboard.ncl
+@@ -3,6 +3,11 @@ let C = import "contracts.ncl" in
+ {
+   contracts = {
+     Board = {
++      mcu
++        | doc "MCU target identifier, e.g. ch32x035c8t6. Used by firmware builds that select a chip at compile time."
++        | optional
++        | String,
++
+       disable_swd
+         | doc "Whether to disable SWD."
+         | Bool
+diff --git a/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48.ncl b/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48.ncl
+index 0b96fc048ce041010487b53ecb4f3541b3395e25..b78ddedec0baf77ac96886b01924fed5c3834567 100644
+--- a/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48.ncl
++++ b/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48.ncl
+@@ -4,6 +4,9 @@ let C = import "keyboard/contracts.ncl" in
+   gpio_pins | C.GpioPins,
+ 
+   board | C.Board = {
++    # Target used by the tested USB firmware for the TSSOP-20 board.
++    mcu = "ch32x035f7p6",
++
+     matrix =
+       let p = gpio_pins in
+       {
+diff --git a/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025.2.ncl b/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025.2.ncl
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba0b523830b3f61065db153d4e0d8df6dd21ccc2
+--- /dev/null
++++ b/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025.2.ncl
+@@ -0,0 +1,99 @@
++let C = import "keyboard/contracts.ncl" in
++
++{
++  gpio_pins | C.GpioPins,
++
++  board | C.Board = {
++    mcu = "ch32x035c8t6",
++
++    matrix =
++      let p = gpio_pins in
++      {
++        cols = [p.B11, p.B10, p.B9, p.B8, p.B7, p.B6, p.A23, p.A22, p.A20, p.A19, p.A18, p.A17],
++        rows = [p.A8, p.A2, p.A4, p.A6],
++        key_count = 48,
++        implementation = "col_to_row",
++      },
++
++    keymap_index_for_key = fun { column_index | Number, row_index | Number, .. } =>
++      # Since this is an ortholinear keyboard,
++      #  this *can* be implemented concisely such as with:
++      #
++      #    'Key (row_index * 12 + column_index),
++      #
++      # The following implementation pattern illustrates an approach which
++      #  works for more keyboard layouts:
++      let [
++        k00,
++        k01,
++        k02,
++        k03,
++        k04,
++        k05,
++        k06,
++        k07,
++        k08,
++        k09,
++        k10,
++        k11,
++        k12,
++        k13,
++        k14,
++        k15,
++        k16,
++        k17,
++        k18,
++        k19,
++        k20,
++        k21,
++        k22,
++        k23,
++        k24,
++        k25,
++        k26,
++        k27,
++        k28,
++        k29,
++        k30,
++        k31,
++        k32,
++        k33,
++        k34,
++        k35,
++        k36,
++        k37,
++        k38,
++        k39,
++        k40,
++        k41,
++        k42,
++        k43,
++        k44,
++        k45,
++        k46,
++        k47,
++      ] = std.array.generate (fun i => 'Key i) matrix.key_count
++      in
++      let NO = 'NoKey in
++      let matrix = [
++        [k00, k01, k02, k03, k04, k05, k06, k07, k08, k09, k10, k11],
++        [k12, k13, k14, k15, k16, k17, k18, k19, k20, k21, k22, k23],
++        [k24, k25, k26, k27, k28, k29, k30, k31, k32, k33, k34, k35],
++        [k36, k37, k38, k39, k40, k41, k42, k43, k44, k45, k46, k47],
++      ]
++      in
++      matrix
++      |> std.array.at row_index
++      |> std.array.at column_index,
++
++    led = {
++      enabled = true,
++      pin = gpio_pins.B12,
++    },
++
++    debug = {
++      tx = 2,
++      usart_af = 2,
++    },
++  },
++}
+diff --git a/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025_2.ncl b/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025_2.ncl
+index 493e7506a3bed0994b0837b8035292dd1d9b71ab..4288324032390a7bc9227005a6fe8f1ee73ed3e8 100644
+--- a/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025_2.ncl
++++ b/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025_2.ncl
+@@ -1,52 +1,2 @@
+-let C = import "keyboard/contracts.ncl" in
+-
+-{
+-  gpio_pins | C.GpioPins,
+-
+-  board | C.Board = {
+-    matrix =
+-      let p = gpio_pins in
+-      {
+-        cols = [p.B11, p.B10, p.B9, p.B8, p.B7, p.B6, p.A23, p.A22, p.A20, p.A19, p.A18, p.A17],
+-        rows = [p.A8, p.A2, p.A4, p.A6],
+-        key_count = 48,
+-        implementation = "col_to_row",
+-      },
+-
+-    keymap_index_for_key = fun { column_index | Number, row_index | Number, .. } =>
+-      # Since this is an ortholinear keyboard,
+-      #  this *can* be implemented concisely such as with:
+-      #
+-      #    'Key (row_index * 12 + column_index),
+-      #
+-      # The following implementation pattern illustrates an approach which
+-      #  works for more keyboard layouts:
+-      let [
+-        k00, k01, k02, k03, k04, k05, k06, k07, k08, k09, k10, k11,
+-        k12, k13, k14, k15, k16, k17, k18, k19, k20, k21, k22, k23,
+-        k24, k25, k26, k27, k28, k29, k30, k31, k32, k33, k34, k35,
+-        k36, k37, k38, k39, k40, k41, k42, k43, k44, k45, k46, k47,
+-      ] = std.array.generate (fun i => 'Key i) matrix.key_count in
+-      let NO = 'NoKey in
+-      let matrix = [
+-        [k00, k01, k02, k03, k04, k05, k06, k07, k08, k09, k10, k11],
+-        [k12, k13, k14, k15, k16, k17, k18, k19, k20, k21, k22, k23],
+-        [k24, k25, k26, k27, k28, k29, k30, k31, k32, k33, k34, k35],
+-        [k36, k37, k38, k39, k40, k41, k42, k43, k44, k45, k46, k47],
+-      ]
+-      in
+-      matrix
+-      |> std.array.at row_index
+-      |> std.array.at column_index,
+-
+-    led = {
+-      enabled = true,
+-      pin = gpio_pins.B12,
+-    },
+-
+-    debug = {
+-      tx = 2,
+-      usart_af = 2,
+-    },
+-  },
+-}
++# Compatibility with the original board filename.
++import "rev2025.2.ncl"

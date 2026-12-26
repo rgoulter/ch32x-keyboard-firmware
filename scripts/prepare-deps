@@ -9,7 +9,8 @@ mkdir -p .deps
 hal_rev=96c231361875790bf6aeb04f117b2aec967a3f2b
 keymap_rev=cb2f834b5494dce978b28b0d17ba7382347022da
 config_rev=11b79a52ee8c2e7308b5f5b6f9c7d66c554dcca4
-patch="$root/patches/ch32-hal-polled-usb.patch"
+hal_patch="$root/patches/ch32-hal-polled-usb.patch"
+keymap_patch="$root/patches/smart-keymap-board-mcu.patch"
 
 checkout() {
     destination=$1 source=$2 revision=$3
@@ -32,16 +33,20 @@ checkout() {
     fi
 }
 
-prepare_hal() {
-    checkout .deps/ch32-hal "${CH32_HAL_SOURCE:-https://github.com/rgoulter/ch32-rs--ch32-hal.git}" "$hal_rev"
-    if git -C .deps/ch32-hal diff --cached --quiet --; then
-        git -C .deps/ch32-hal apply --index "$patch"
+apply_reviewed_patch() {
+    checkout_dir=$1 patch=$2
+    if git -C "$checkout_dir" diff --cached --quiet --; then
+        git -C "$checkout_dir" apply --index "$patch"
     fi
-    # Only the reviewed, checked-in driver patch may be staged here.
-    if ! git -C .deps/ch32-hal diff --cached --binary --full-index --no-ext-diff HEAD | cmp -s - "$patch"; then
-        printf 'HAL dependency does not match the reviewed patch: %s\n' "$patch" >&2
+    if ! git -C "$checkout_dir" diff --cached --binary --full-index --no-ext-diff HEAD | cmp -s - "$patch"; then
+        printf 'Dependency %s does not match the reviewed patch: %s\n' "$checkout_dir" "$patch" >&2
         exit 1
     fi
+}
+
+prepare_hal() {
+    checkout .deps/ch32-hal "${CH32_HAL_SOURCE:-https://github.com/rgoulter/ch32-rs--ch32-hal.git}" "$hal_rev"
+    apply_reviewed_patch .deps/ch32-hal "$hal_patch"
 }
 
 prepare_hal
@@ -50,7 +55,7 @@ case "${1:-all}" in
     all)
         checkout .deps/smart-keymap "${SMART_KEYMAP_SOURCE:-https://github.com/rgoulter/smart-keymap.git}" "$keymap_rev"
         checkout .deps/smart-keyboard-config "${SMART_KEYBOARD_CONFIG_SOURCE:-https://github.com/rgoulter/smart-keyboard-config.git}" "$config_rev"
-        git -C .deps/smart-keymap diff --cached --quiet --
+        apply_reviewed_patch .deps/smart-keymap "$keymap_patch"
         git -C .deps/smart-keyboard-config diff --cached --quiet --
         ;;
     *) printf 'Usage: %s [hal|all]\n' "$0" >&2; exit 2 ;;

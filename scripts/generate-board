@@ -7,12 +7,7 @@ if [ "$#" -ne 2 ]; then
     exit 2
 fi
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-config="$root/.deps/smart-keyboard-config/keyboards"
-case "$1" in
-    rev1) definition="$config/ch32x-48.ncl" ;;
-    rev2025-2) definition="$config/ch32x-48/rev2025_2.ncl" ;;
-    *) printf 'Unknown board: %s\n' "$1" >&2; exit 2 ;;
-esac
+definition=$("$root/scripts/resolve-config" board "$1")
 
 ncl="$root/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl"
 mkdir -p "$(dirname -- "$2")"
@@ -26,3 +21,11 @@ nickel export --format text --import-path "$ncl" \
 if ! cmp -s "$tmp" "$2"; then
     mv "$tmp" "$2"
 fi
+
+# Select the MCU feature from the same definition that generated the GPIOs.
+mcu=$(nickel export --format text --import-path "$ncl"     "$ncl/keyboard/gpio.ncl" "$definition" --field board.mcu)
+case "$mcu" in
+    *[!a-z0-9]*|"") printf 'Invalid MCU target: %s\n' "$mcu" >&2; exit 2 ;;
+    ch32x03*) printf '%s\n' "$mcu" ;;
+    *) printf 'Unsupported MCU target: %s\n' "$mcu" >&2; exit 2 ;;
+esac

@@ -12,12 +12,7 @@ keymap_name=${KEYMAP_NAME:-}
 case "$keymap_name" in
     *[!a-zA-Z0-9_.+-]*) printf 'Invalid keymap name: %s\n' "$keymap_name" >&2; exit 2 ;;
 esac
-board=${BOARD:-rev1}
-case "$board" in
-    rev1) board_feature=board-rev1 ;;
-    rev2025-2) board_feature=board-rev2025-2 ;;
-    *) printf 'Unknown board: %s\n' "$board" >&2; exit 2 ;;
-esac
+board=${BOARD:-ch32x-48}
 case "$label" in
     "") ;;
     reference) ;;
@@ -32,15 +27,16 @@ esac
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 export SMART_KEYMAP_LIB_DIR="$keymap"
-export BOARD_RS="$root/target/boards/$board.rs"
-./scripts/generate-board "$board" "$BOARD_RS"
+board_name=$(./scripts/resolve-config board "$board" name)
+export BOARD_RS="$root/target/boards/$board_name.rs"
+mcu=$(./scripts/generate-board "$board" "$BOARD_RS")
 export CARGO_TARGET_DIR="$root/target"
-cargo build --locked -j1 --release --no-default-features --features "$board_feature" "$@"
+cargo build --locked -j1 --release --no-default-features --features "ch32-hal/$mcu" "$@"
 
 host=$(rustc -vV | sed -n 's/^host: //p')
 tools="$(rustc --print sysroot)/lib/rustlib/$host/bin"
 elf=target/riscv32imc-unknown-none-elf/release/ch32x-keyboard-firmware
-output="target/flash/ch32x-48-$board${keymap_name:+-$keymap_name}-$profile${label:+-$label}"
+output="target/flash/$board_name${keymap_name:+-$keymap_name}-$profile${label:+-$label}"
 mkdir -p target/flash
 cp "$elf" "$output.elf"
 "$tools/llvm-objcopy" -O binary "$output.elf" "$output.bin"

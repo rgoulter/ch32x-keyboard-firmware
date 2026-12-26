@@ -5,8 +5,8 @@ Wired USB firmware for CH32X035 keyboards, integrating the
 [ch32-hal](https://github.com/rgoulter/ch32-rs--ch32-hal).
 Both CH32X-48 board revisions have a 4 × 12 ortholinear layout.
 
-- `rev1`: 7 × 7 electrical matrix, 48 populated switches.
-- `rev2025-2`: 4 × 12 electrical matrix, CH32X035C8T6, row outputs and column inputs.
+- `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 48 populated switches.
+- `ch32x-48/rev2025.2`: LQFP-48, 4 × 12 electrical matrix, CH32X035C8T6.
 The HID-only build provides keyboard, mouse and consumer reports.
 An optional CDC interface provides diagnostic counters alongside the HID interfaces.
 
@@ -20,23 +20,43 @@ From this repository:
 just test
 just build
 just build-cdc
-just build rev2025-2
-just build-cdc rev2025-2
+just build ch32x-48/rev2025.2 ortho-4x12
+just build-cdc ch32x-48/rev2025.2 ortho-4x12
 ```
 
-Without a board argument, the build targets rev 1.
+Without arguments, the build targets `ch32x-48` and `ortho-4x12`.
 
 The first build fetches the exact dependencies listed in `scripts/prepare-deps`
 and generates a Smart Keymap static library; the firmware uses Cargo's lockfile.
 Pass a 48-key Nickel keymap as the second argument, for example:
 
 ```sh
-just build rev2025-2 /absolute/path/to/keymap.ncl
+just build ch32x-48/rev2025.2 /absolute/path/to/keymap.ncl
 ```
 
 The `SMART_KEYMAP_CUSTOM_KEYMAP` environment variable can still override
 the default. Use a keymap matching the board's logical key count.
 The default is the pinned smart-keyboard-config ortho-4x12 keymap.
+
+### Configuration search paths
+
+Board and keymap identifiers use the same resolution rules.
+Set `SMART_KEYMAP_BOARD_PATH` and `SMART_KEYMAP_KEYMAP_PATH` to
+colon-separated directories; earlier entries take precedence.
+The pinned Smart Keymap board directory and smart-keyboard-config keymap
+directory are searched last, respectively.
+
+An identifier such as `ch32x-48/rev2025.2` searches for
+`ch32x-48/rev2025.2.ncl` or `ch32x-48/rev2025.2/board.ncl`.
+A keymap identifier such as `ortho-4x12` searches for `ortho-4x12.ncl`
+or `ortho-4x12/keymap.ncl` (Rust keymaps are also accepted).
+An absolute filename or explicit relative filename beginning with `./` or `../`
+ bypasses search.
+
+Board definitions provide `board.mcu` as the ch32-hal chip feature,
+ for example `"ch32x035c8t6"`.
+Cargo selects the MCU from the board definition, independently of its filename.
+Custom boards must use a supported CH32X target and a supported matrix configuration.
 Keymap generation allows up to 300 seconds by default; set
 `SMART_KEYMAP_NICKEL_TIMEOUT_SECS` to adjust this for slower hosts.
 The build generates matrix routing, GPIO assignments and LED configuration
@@ -46,13 +66,15 @@ invalid key indices and unsupported split transport.
 
 The generated ELF and binary images are under `target/flash/`:
 
-- `ch32x-48-rev1-ortho-4x12-hid.bin` (USB c0de:caf5)
-- `ch32x-48-rev1-ortho-4x12-cdc.bin` (USB c0de:caf6)
-- `ch32x-48-rev2025-2-ortho-4x12-hid.bin` (USB c0de:caf5)
-- `ch32x-48-rev2025-2-ortho-4x12-cdc.bin` (USB c0de:caf6)
+- `ch32x-48-ortho-4x12-hid.bin` (USB c0de:caf5)
+- `ch32x-48-ortho-4x12-cdc.bin` (USB c0de:caf6)
+- `ch32x-48-rev2025.2-ortho-4x12-hid.bin` (USB c0de:caf5)
+- `ch32x-48-rev2025.2-ortho-4x12-cdc.bin` (USB c0de:caf6)
 
-The keymap name is the containing directory for `keymap.ncl` or `keymap.rs`,
-or the filename without its extension otherwise.
+Artifact names use the selected identifiers with slashes replaced by hyphens.
+For explicit filenames they use the filename stem (or the containing directory
+ for `board.ncl`, `keymap.ncl` and `keymap.rs`).
+Rebuild after switching search paths or editing a definition.
 
 `just check` runs formatting, host tests and both firmware profiles for each board.
 CI invokes the same recipe.
@@ -69,8 +91,8 @@ or by invoking the keymap BOOT callback.
 To flash an existing build via the smart-keyboard-config flashing recipe:
 
 ```sh
-just flash rev2025-2
-just flash rev2025-2 /absolute/path/to/keymap.ncl cdc
+just flash ch32x-48/rev2025.2 ortho-4x12
+just flash ch32x-48/rev2025.2 /absolute/path/to/keymap.ncl cdc
 ```
 
 Set `SMART_KEYBOARD_CONFIG_FLASH_DIR` if the smart-keyboard-config checkout
@@ -106,6 +128,11 @@ The directory must contain `libsmart_keymap.a`.
 The resulting image is written with a `-reference` suffix so it cannot overwrite
 a source-built image.
 
-The next hardware milestone is to flash the source-built HID image on each board and check
-typing, tap-hold, consumer/mouse reports and BOOT, then repeat with CDC enabled.
-The rev 2025.2 Rust build has not yet been tested on hardware.
+The source-built rev 2025.2 HID image at `69f6665` was flashed on the LQFP-48
+board and typing was confirmed.
+Retest the generated board firmware on both physical boards, including tap-hold,
+consumer/mouse reports and BOOT, then repeat with CDC enabled.
+
+The pinned Smart Keymap checkout carries a temporary patch adding board MCU metadata
+and the canonical `rev2025.2` definition.
+Remove the patch when updating the pin to a revision containing that change.

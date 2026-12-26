@@ -1,0 +1,91 @@
+#!/usr/bin/env sh
+# Resolve a board or keymap identifier using its ordered search path.
+set -eu
+
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+    printf 'Usage: %s {board|keymap} IDENTIFIER [path|name]\n' "$0" >&2
+    exit 2
+fi
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+kind=$1
+selector=$2
+mode=${3:-path}
+case "$kind" in
+    board)
+        search="${SMART_KEYMAP_BOARD_PATH:-}:$root/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/ncl/boards"
+        ;;
+    keymap)
+        search="${SMART_KEYMAP_KEYMAP_PATH:-}:$root/.deps/smart-keyboard-config/keymaps"
+        ;;
+    *) printf 'Unknown configuration kind: %s\n' "$kind" >&2; exit 2 ;;
+esac
+case "$mode" in
+    path|name) ;;
+    *) printf 'Unknown output mode: %s\n' "$mode" >&2; exit 2 ;;
+esac
+
+explicit=false
+case "$selector" in
+    /*|./*|../*) explicit=true ;;
+    *.ncl|*.rs) if [ -f "$selector" ]; then explicit=true; fi ;;
+esac
+
+if [ "$explicit" = true ]; then
+    if [ ! -f "$selector" ]; then
+        printf 'No such %s file: %s\n' "$kind" "$selector" >&2
+        exit 2
+    fi
+    path=$(realpath "$selector")
+    name=$(basename -- "$path")
+    case "$name" in
+        "$kind.ncl"|"$kind.rs") name=$(basename -- "$(dirname -- "$path")") ;;
+        *.ncl|*.rs) name=${name%.*} ;;
+    esac
+else
+    case "$selector" in
+        ""|..|../*|*/../*|*/..) printf 'Invalid %s identifier: %s\n' "$kind" "$selector" >&2; exit 2 ;;
+    esac
+    # A slash inside an identifier selects a nested definition; an empty
+    # search-path component is ignored rather than searching the current directory.
+    name=${selector%.ncl}
+    name=${name%.rs}
+    path=
+    while [ -n "$search" ]; do
+        directory=${search%%:*}
+        case "$search" in
+            *:*) search=${search#*:} ;;
+            *) search= ;;
+        esac
+        [ -n "$directory" ] || continue
+        for candidate in "$directory/$name.ncl" "$directory/$name/$kind.ncl"; do
+            if [ -f "$candidate" ]; then
+                path=$(realpath "$candidate")
+                break 2
+            fi
+        done
+        if [ "$kind" = keymap ]; then
+            for candidate in "$directory/$name.rs" "$directory/$name/$kind.rs"; do
+                if [ -f "$candidate" ]; then
+                    path=$(realpath "$candidate")
+                    break 2
+                fi
+            done
+        fi
+    done
+    if [ -z "$path" ]; then
+        printf 'Could not find %s %s in its search path\n' "$kind" "$selector" >&2
+        exit 2
+    fi
+    name=$(printf '%s' "$name" | tr / -)
+fi
+case "$kind:$path" in
+    board:*.ncl|keymap:*.ncl|keymap:*.rs) ;;
+    *) printf 'Unsupported %s file: %s\n' "$kind" "$path" >&2; exit 2 ;;
+esac
+case "$name" in
+    ""|*[!a-zA-Z0-9_.+-]*) printf 'Invalid %s artifact name: %s\n' "$kind" "$name" >&2; exit 2 ;;
+esac
+case "$mode" in
+    path) printf '%s\n' "$path" ;;
+    name) printf '%s\n' "$name" ;;
+esac

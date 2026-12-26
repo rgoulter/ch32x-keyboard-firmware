@@ -6,9 +6,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [features]
-default = ["board-rev1"]
-board-rev1 = ["ch32-hal/ch32x035f7p6"]
-board-rev2025-2 = ["ch32-hal/ch32x035c8t6"]
+default = []
 sync-usb-cdc = ["dep:usbd-serial", "usb-device/control-buffer-256"]
 
 [dependencies]
