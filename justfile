@@ -41,7 +41,7 @@ build-reference profile library_directory board="ch32x-48":
     BOARD={{quote(board)}} ./scripts/build-firmware {{quote(profile)}} {{quote(library_directory)}} reference
 
 # Flash a previously built image through smart-keyboard-config.
-flash board="ch32x-48" keymap_file=keymap profile="hid":
+flash board keymap_file profile="hid":
     ./scripts/flash-existing {{quote(board)}} {{quote(keymap_file)}} {{quote(profile)}}
 
 fmt-check:

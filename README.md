@@ -96,7 +96,9 @@ and set `CARGO_NET_OFFLINE=true` once Cargo's dependency cache is populated.
 
 Enter ROM ISP by holding SW1_1 (the first matrix position) while reconnecting USB,
 or by invoking the keymap BOOT callback.
-To flash an existing build via the smart-keyboard-config flashing recipe:
+To flash an existing build via the smart-keyboard-config flashing recipe,
+specify both the board and keymap explicitly.
+Only the profile defaults to HID:
 
 ```sh
 just flash ch32x-48/rev2025.2 ortho-4x12
