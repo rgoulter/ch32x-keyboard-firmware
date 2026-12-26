@@ -39,8 +39,7 @@ const MOUSE_DESCRIPTOR: &[u8] = &[
     3, 0x81, 6, 0xc0, 0xc0,
 ];
 
-// Four input bytes (one 32-bit consumer usage), from the rev 1 firmware
-// (`ConsumerRepDesc`), matching the keymap's 4-byte consumer report.
+// Four 8-bit consumer usages, matching Smart Keymap's pressed consumer codes.
 const CONSUMER_DESCRIPTOR: &[u8] = &[
     0x05, 0x0c, 0x09, 0x01, 0xa1, 0x01, 0x15, 0x00, 0x26, 0xff, 0x00, 0x19, 0x00, 0x2a, 0xff, 0x00, 0x75, 0x08, 0x95,
     0x04, 0x81, 0x00, 0xc0,
@@ -252,11 +251,10 @@ fn main() -> ! {
         if !pending.full() {
             unsafe { keymap_tick(&mut report) };
             if configured {
-                let m = report.mouse;
                 pending.push(UsbPackets {
                     keyboard: report.keyboard,
                     consumer: report.consumer,
-                    mouse: [m.pressed_buttons, m.x as u8, m.y as u8, m.vertical_scroll as u8],
+                    mouse: report.mouse.usb_packet(),
                 });
             }
         }

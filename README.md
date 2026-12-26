@@ -9,12 +9,18 @@ Both CH32X-48 board revisions have a 4 × 12 ortholinear layout.
 - `ch32x-48/rev2025.2`: LQFP-48, 4 × 12 electrical matrix, CH32X035C8T6.
 
 The HID-only build provides keyboard, mouse and consumer reports.
+Horizontal mouse scrolling and custom Smart Keymap codes are not exposed.
+The USB IDs below are experimental bench IDs, not allocated product identifiers.
 An optional CDC interface provides diagnostic counters alongside the HID interfaces.
 
 ## Build
 
 Install Rust via rustup, Just, Nickel 1.17.0 and a host C linker (e.g. GCC).
 The toolchain file pins the Rust nightly, both RISC-V targets, and LLVM tools.
+The Smart Keymap archive uses riscv32imac, matching the bench-tested library,
+while the firmware uses riscv32imc.
+Use the Just recipes rather than invoking Cargo directly: they generate the board
+module and keymap archive and select the MCU feature.
 From this repository:
 
 ```sh
@@ -29,7 +35,7 @@ Without arguments, the build targets `ch32x-48` and `ortho-4x12`.
 
 The first build fetches the exact dependencies listed in `scripts/prepare-deps`
 and generates a Smart Keymap static library; the firmware uses Cargo's lockfile.
-Pass a 48-key Nickel keymap as the second argument,for example:
+Pass a 48-key Nickel keymap as the second argument, for example:
 
 ```sh
 just build ch32x-48/rev2025.2 /absolute/path/to/keymap.ncl
@@ -97,6 +103,7 @@ just flash ch32x-48/rev2025.2 ortho-4x12
 just flash ch32x-48/rev2025.2 /absolute/path/to/keymap.ncl cdc
 ```
 
+The flash recipe requires direnv and a smart-keyboard-config checkout with a working wch-flash recipe.
 Set `SMART_KEYBOARD_CONFIG_FLASH_DIR` if the smart-keyboard-config checkout
 is elsewhere. This recipe verifies the selected binary checksum, then uses its `wch-flash` command and does not build or
 select a different image.
@@ -106,6 +113,12 @@ Choose the CDC binary instead to enable diagnostics.
 CDC is optional and intended for bench work.
 
 ### USB diagnostics
+
+The report queue preserves short key edges during ordinary endpoint backpressure.
+If any HID endpoint stops accepting reports, the shared queue can fill,
+pausing Smart Keymap ticks while matrix scans continue.
+Sustained stalls may overflow the keymap input queue and lose events.
+Independent endpoint queues and a defined overrun recovery policy are future work.
 
 Open the CDC serial port with DTR asserted (for example, with `tio`).
 Send one command per USB packet, optionally followed by a newline:
