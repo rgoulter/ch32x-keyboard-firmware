@@ -75,6 +75,7 @@ The generated ELF and binary images are under `target/flash/`:
 Artifact names use the selected identifiers with slashes replaced by hyphens.
 For explicit filenames they use the filename stem (or the containing directory
 for `board.ncl`, `keymap.ncl` and `keymap.rs`).
+Each build writes a SHA-256 checksum and build provenance next to the ELF and binary.
 Rebuild after switching search paths or editing a definition.
 
 `just check` runs formatting, host tests and both firmware profiles for each board.
@@ -97,7 +98,7 @@ just flash ch32x-48/rev2025.2 /absolute/path/to/keymap.ncl cdc
 ```
 
 Set `SMART_KEYBOARD_CONFIG_FLASH_DIR` if the smart-keyboard-config checkout
-is elsewhere. This recipe uses its `wch-flash` command and does not build or
+is elsewhere. This recipe verifies the selected binary checksum, then uses its `wch-flash` command and does not build or
 select a different image.
 
 Use the binary corresponding to the hardware's board revision.

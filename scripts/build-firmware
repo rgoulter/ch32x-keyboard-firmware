@@ -38,7 +38,21 @@ tools="$(rustc --print sysroot)/lib/rustlib/$host/bin"
 elf=target/riscv32imc-unknown-none-elf/release/ch32x-keyboard-firmware
 output="target/flash/$board_name${keymap_name:+-$keymap_name}-$profile${label:+-$label}"
 mkdir -p target/flash
+# Retain the last successful binary if conversion fails.
+tmp=$(mktemp "$output.bin.XXXXXX")
+trap 'rm -f "$tmp"' EXIT HUP INT TERM
+"$tools/llvm-objcopy" -O binary "$elf" "$tmp"
 cp "$elf" "$output.elf"
-"$tools/llvm-objcopy" -O binary "$output.elf" "$output.bin"
+mv "$tmp" "$output.bin"
+(
+    cd "$(dirname "$output")"
+    shasum -a 256 "$(basename "$output").bin" > "$(basename "$output").sha256"
+)
+{
+    printf 'firmware_commit=%s\n' "$(git rev-parse HEAD)"
+    printf 'firmware_dirty=%s\n' "$(if git diff --quiet HEAD -- && [ -z "$(git ls-files --others --exclude-standard)" ]; then echo no; else echo yes; fi)"
+    printf 'board=%s\nmcu=%s\nprofile=%s\n' "$board" "$mcu" "$profile"
+    printf 'keymap_archive_sha256=%s\n' "$(shasum -a 256 "$keymap/libsmart_keymap.a" | cut -d ' ' -f 1)"
+} > "$output.build-info"
 "$tools/llvm-size" "$output.elf"
 printf 'Flash image: %s/%s.bin\n' "$root" "$output"

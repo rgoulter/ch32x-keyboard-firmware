@@ -41,7 +41,7 @@ build-reference profile library_directory board="ch32x-48":
 
 # Flash a previously built image through smart-keyboard-config.
 flash board="ch32x-48" keymap_file=keymap profile="hid":
-    board={{quote(board)}}; profile={{quote(profile)}}; board_name=$(./scripts/resolve-config board "$board" name); case "$profile" in hid|cdc) ;; *) echo "Unknown profile: $profile" >&2; exit 2;; esac; name=$(./scripts/resolve-config keymap {{quote(keymap_file)}} name); image="{{justfile_directory()}}/target/flash/$board_name-$name-$profile.bin"; test -f "$image"; cd "${SMART_KEYBOARD_CONFIG_FLASH_DIR:-$HOME/github/rgoulter/smart-keyboard-config}" && direnv exec . just wch-flash "$image"
+    ./scripts/flash-existing {{quote(board)}} {{quote(keymap_file)}} {{quote(profile)}}
 
 fmt-check:
     rustfmt --edition 2021 --check src/main.rs tests/host.rs build.rs
