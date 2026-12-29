@@ -4,6 +4,14 @@ USB HID keyboard firmware for CH32X035 keyboards,
  integrating the [Smart Keymap](https://github.com/rgoulter/smart-keymap) engine
  with [ch32-hal](https://github.com/rgoulter/ch32-rs--ch32-hal).
 
+CH32X keyboard designs from [Keyboard Labs](https://github.com/rgoulter/keyboard-labs):
+
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-48/ch32x-48.JPG" alt="CH32X-48" width="600" />
+
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-75-lpr/ch32x-75.JPG" alt="CH32X-75-LPR" width="280" />
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-36/ch32x-36.JPG" alt="CH32X-36" width="280" />
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-60-improved/keyboard-ch32x-60-improved-2026.1-top.jpg" alt="CH32X-60 Improved" width="280" />
+
 ## Build
 
 Initialize the submodules and enter the development environment with [devenv](https://devenv.sh/).
