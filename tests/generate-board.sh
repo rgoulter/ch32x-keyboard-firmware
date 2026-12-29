@@ -13,9 +13,11 @@ generate="$project/scripts/generate-board"
 board="$project/ncl/boards/ch32x-48.ncl"
 unset SMART_KEYMAP_BOARD_PATH
 
-# Act and assert: both included revisions generate without a dependency checkout.
+# Act and assert: included boards generate without a dependency checkout.
 test "$("$generate" ch32x-48 "$tmp/board.rs")" = ch32x035f7p6
 test "$("$generate" ch32x-48/rev2025.2 "$tmp/board2025.2.rs")" = ch32x035c8t6
+test "$("$generate" ch32x-60-improved "$tmp/board60.rs")" = ch32x035c8t6
+test "$("$generate" ch32x-75 "$tmp/board75.rs")" = ch32x035c8t6
 cp "$tmp/board.rs" "$tmp/expected.rs"
 
 # Assemble: variants with overlapping or USB-reserved GPIOs.

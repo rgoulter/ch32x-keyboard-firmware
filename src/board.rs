@@ -28,14 +28,14 @@ mod tests {
             }
         }
 
-        // assert: all 48 logical keys occur exactly once.
+        // assert: all logical keys occur exactly once.
         assert_eq!(counts, [1; KEY_COUNT]);
         assert_eq!(unpopulated, DRIVE_COUNT * SENSE_COUNT - KEY_COUNT);
     }
 
     #[test]
     fn maps_drive_and_sense_pins_in_board_scan_order() {
-        // The first switch is used to enter the bootloader on both boards.
+        // The first switch is used to enter the bootloader on the included boards.
         assert_eq!(key_index(0, 0), 0);
 
         #[cfg(feature = "board-rev1")]
@@ -43,6 +43,30 @@ mod tests {
             assert_eq!(key_index(1, 0), 37);
             assert_eq!(key_index(0, 1), 12);
             assert_eq!(key_index(6, 6), -1);
+        }
+
+        #[cfg(feature = "board-ansi-66")]
+        {
+            assert_eq!(
+                KEYMAP_INDICES,
+                [
+                    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+                    [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+                    [28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, -1],
+                    [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, -1, -1],
+                    [53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, -1],
+                ]
+            );
+        }
+
+        #[cfg(feature = "board-ortho-75")]
+        {
+            assert_eq!((DRIVE_COUNT, SENSE_COUNT), (5, 15));
+            for row in 0..5 {
+                for col in 0..15 {
+                    assert_eq!(key_index(row, col), (row * 15 + col) as i16);
+                }
+            }
         }
 
         #[cfg(feature = "board-rev2025-2")]

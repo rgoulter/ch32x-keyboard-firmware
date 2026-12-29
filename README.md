@@ -35,10 +35,13 @@ The board definitions in [`ncl/boards/`](ncl/boards/) describe the MCU,
 The keymaps from [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config)
  are in `submodules/smart-keyboard-config/keymaps/`.
 
-- `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 48 switches.
-- `ch32x-48/rev2025.2`: LQFP-48, CH32X035C8T6, 4 × 12 electrical matrix.
+- `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 4 × 12 ortholinear layout.
+- `ch32x-48/rev2025.2`: LQFP-48, CH32X035C8T6, 4 × 12 ortholinear matrix.
+- `ch32x-60-improved`: CH32X035C8T6, 66-key ANSI layout with six thumb keys;
+   `ansi-66-rgoulter` or `ansi-66-extend`.
+- `ch32x-75`: CH32X035C8T6, 5 × 15 ortholinear matrix; `ortho-5x15`.
 
-Both have a 4 × 12 ortholinear layout.
+The CH32X-60 Improved and CH32X-75 board definitions are not yet hardware-tested.
 Without arguments, `just build` uses `ch32x-48` and `ortho-4x12`.
 
 Set `SMART_KEYMAP_BOARD_PATH` and `SMART_KEYMAP_KEYMAP_PATH`

@@ -139,9 +139,9 @@ fn main() -> ! {
     #[cfg(feature = "sync-usb-cdc")]
     let mut cdc = usbd_serial::CdcAcmClass::new(&allocator, 64);
     #[cfg(feature = "sync-usb-cdc")]
-    let (pid, name) = (0xcaf6, "CH32X-48 Smart Keymap + diagnostics");
+    let (pid, name) = (0xcaf6, "CH32X Smart Keymap + diagnostics");
     #[cfg(not(feature = "sync-usb-cdc"))]
-    let (pid, name) = (0xcaf5, "CH32X-48 polled Smart Keymap");
+    let (pid, name) = (0xcaf5, "CH32X polled Smart Keymap");
     let usb_builder = UsbDeviceBuilder::new(&allocator, UsbVidPid(0xc0de, pid))
         .strings(&[StringDescriptors::default().product(name)])
         .unwrap();

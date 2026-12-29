@@ -14,12 +14,18 @@ test:
     mkdir -p target/host-tests
     ./scripts/generate-board ch32x-48 target/boards/rev1.rs
     ./scripts/generate-board ch32x-48/rev2025.2 target/boards/rev2025-2.rs
+    ./scripts/generate-board ch32x-60-improved target/boards/ansi-66.rs
+    ./scripts/generate-board ch32x-75 target/boards/ortho-75.rs
     BOARD_RS="{{justfile_directory()}}/target/boards/rev1.rs" rustc --edition 2021 --cfg 'feature="board-rev1"' --test tests/host.rs -o target/host-tests/keyboard-rev1
     target/host-tests/keyboard-rev1
     BOARD_RS="{{justfile_directory()}}/target/boards/rev2025-2.rs" rustc --edition 2021 --cfg 'feature="board-rev2025-2"' --test tests/host.rs -o target/host-tests/keyboard-rev2025-2
     target/host-tests/keyboard-rev2025-2
+    BOARD_RS="{{justfile_directory()}}/target/boards/ansi-66.rs" rustc --edition 2021 --cfg 'feature="board-ansi-66"' --test tests/host.rs -o target/host-tests/keyboard-ansi-66
+    target/host-tests/keyboard-ansi-66
+    BOARD_RS="{{justfile_directory()}}/target/boards/ortho-75.rs" rustc --edition 2021 --cfg 'feature="board-ortho-75"' --test tests/host.rs -o target/host-tests/keyboard-ortho-75
+    target/host-tests/keyboard-ortho-75
 
-# Generate Smart Keymap for the configured 48-key layout.
+# Generate Smart Keymap for the configured key layout.
 keymap keymap_file=keymap:
     keymap_path=$(./scripts/resolve-config keymap {{quote(keymap_file)}}); cd submodules/smart-keymap && SMART_KEYMAP_NICKEL_TIMEOUT_SECS="${SMART_KEYMAP_NICKEL_TIMEOUT_SECS:-300}" SMART_KEYMAP_CUSTOM_KEYMAP="$keymap_path" CARGO_TARGET_DIR="{{justfile_directory()}}/target/keymap" cargo build --locked --release -j1 --package smart_keymap --target riscv32imac-unknown-none-elf --no-default-features
 
@@ -42,4 +48,4 @@ flash board keymap_file profile="hid":
 fmt-check:
     rustfmt --edition 2021 --check src/main.rs tests/host.rs build.rs
 
-check: fmt-check test build build-cdc (build "ch32x-48/rev2025.2") (build-cdc "ch32x-48/rev2025.2")
+check: fmt-check test build build-cdc (build "ch32x-48/rev2025.2") (build-cdc "ch32x-48/rev2025.2") (build "ch32x-60-improved" "ansi-66-rgoulter") (build-cdc "ch32x-60-improved" "ansi-66-rgoulter") (build "ch32x-75" "ortho-5x15") (build-cdc "ch32x-75" "ortho-5x15")
