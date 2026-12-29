@@ -10,7 +10,7 @@ default = []
 sync-usb-cdc = ["dep:usbd-serial", "usb-device/control-buffer-256"]
 
 [dependencies]
-ch32-hal = { path = ".deps/ch32-hal", features = [
+ch32-hal = { git = "https://github.com/rgoulter/ch32-rs--ch32-hal.git", rev = "8c1251a8cc3437944df0c03abd439734ab628a7f", features = [
     "memory-x",
     "embassy",
     "rt",

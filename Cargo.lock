@@ -70,6 +70,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "ch32-hal"
 version = "0.1.0"
+source = "git+https://github.com/rgoulter/ch32-rs--ch32-hal.git?rev=8c1251a8cc3437944df0c03abd439734ab628a7f#8c1251a8cc3437944df0c03abd439734ab628a7f"
 dependencies = [
  "bitmaps",
  "ch32-metapac",

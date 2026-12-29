@@ -38,3 +38,7 @@ unset SMART_KEYMAP_BOARD_PATH
 test "$("$resolve" board ch32x-48)" = "$(realpath "$root/ncl/boards/ch32x-48.ncl")"
 test "$("$resolve" board ch32x-48/rev2025.2)" = "$(realpath "$root/ncl/boards/ch32x-48/rev2025.2.ncl")"
 test "$("$resolve" board ch32x-48/rev2025.2 name)" = ch32x-48-rev2025.2
+
+# The default keymap resolves from the configuration submodule.
+unset SMART_KEYMAP_KEYMAP_PATH
+test "$("$resolve" keymap ortho-4x12)" = "$(realpath "$root/submodules/smart-keyboard-config/keymaps/ortho-4x12/keymap.ncl")"

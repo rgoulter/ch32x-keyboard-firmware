@@ -15,7 +15,7 @@ case "$kind" in
         search="${SMART_KEYMAP_BOARD_PATH:-}:$root/ncl/boards"
         ;;
     keymap)
-        search="${SMART_KEYMAP_KEYMAP_PATH:-}:$root/.deps/smart-keyboard-config/keymaps"
+        search="${SMART_KEYMAP_KEYMAP_PATH:-}:$root/submodules/smart-keyboard-config/keymaps"
         ;;
     *) printf 'Unknown configuration kind: %s\n' "$kind" >&2; exit 2 ;;
 esac

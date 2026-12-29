@@ -2,13 +2,20 @@
 
 ## Dependencies
 
-The firmware uses the CH32X HAL's memory layout and the Smart Keymap static library.
-`scripts/prepare-deps` fetches pinned commits in `.deps/`;
- local board definitions are in `ncl/boards/`.
+Cargo fetches the pinned ch32-hal revision.
+Git submodules pin Smart Keymap and smart-keyboard-config;
+ initialize them with `git submodule update --init`.
+Set `CARGO_NET_OFFLINE=true` once the Cargo cache and submodules are populated.
 
-Set `CH32_HAL_SOURCE`, `SMART_KEYMAP_SOURCE` and `SMART_KEYBOARD_CONFIG_SOURCE`
- to local repositories containing the pinned commits for offline builds.
-Set `CARGO_NET_OFFLINE=true` once the Cargo cache is populated.
+For local HAL development, temporarily add a patch to `.cargo/config.toml`:
+
+```toml
+[patch."https://github.com/rgoulter/ch32-rs--ch32-hal.git"]
+ch32-hal = { path = "/absolute/path/to/ch32-hal" }
+```
+
+Run `cargo update -p ch32-hal` to resolve the local override.
+Restore the configuration and lockfile before committing unrelated firmware changes.
 
 Keymap generation uses a timeout of 300 seconds by default;
  set `SMART_KEYMAP_NICKEL_TIMEOUT_SECS` to increase it.

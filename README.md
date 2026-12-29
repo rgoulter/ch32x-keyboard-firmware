@@ -6,9 +6,10 @@ USB HID keyboard firmware for CH32X035 keyboards,
 
 ## Build
 
-Enter the development environment with [devenv](https://devenv.sh/).
+Initialize the submodules and enter the development environment with [devenv](https://devenv.sh/).
 
 ```sh
+git submodule update --init
 devenv shell
 just build ch32x-48 ortho-4x12
 ```
@@ -17,8 +18,6 @@ Use `just build BOARD KEYMAP` to build USB HID firmware,
  or `just build-cdc BOARD KEYMAP` to include a [CDC diagnostic interface](docs/usb-diagnostics.md).
 Run `just check` to format-check, test and cross-build both USB variants for the included boards.
 
-The build uses the Rust toolchain in `rust-toolchain.toml`
- and fetches the dependencies pinned in `scripts/prepare-deps`.
 For offline builds and linking a prebuilt Smart Keymap library, see [development notes](docs/development.md).
 
 ### Boards and keymaps
@@ -26,7 +25,7 @@ For offline builds and linking a prebuilt Smart Keymap library, see [development
 The board definitions in [`ncl/boards/`](ncl/boards/) describe the MCU,
  matrix, GPIO pins and mapping from switch positions to logical key indices.
 The keymaps from [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config)
- are available after `just prepare`.
+ are in `submodules/smart-keyboard-config/keymaps/`.
 
 - `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 48 switches.
 - `ch32x-48/rev2025.2`: LQFP-48, CH32X035C8T6, 4 × 12 electrical matrix.

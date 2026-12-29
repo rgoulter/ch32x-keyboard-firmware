@@ -6,12 +6,8 @@ keymap_lib := justfile_directory() + "/target/keymap/riscv32imac-unknown-none-el
 default:
     @just --list
 
-# Materialize the pinned HAL, Smart Keymap, and example configuration.
-prepare:
-    ./scripts/prepare-deps
-
 # Host tests exercise matrix debounce, report queuing, and the CDC protocol.
-test: prepare
+test:
     ./tests/resolve-config.sh
     ./tests/generate-board.sh
     ./tests/flash-existing.sh
@@ -24,8 +20,8 @@ test: prepare
     target/host-tests/keyboard-rev2025-2
 
 # Generate Smart Keymap for the configured 48-key layout.
-keymap keymap_file=keymap: prepare
-    keymap_path=$(./scripts/resolve-config keymap {{quote(keymap_file)}}); cd .deps/smart-keymap && SMART_KEYMAP_NICKEL_TIMEOUT_SECS="${SMART_KEYMAP_NICKEL_TIMEOUT_SECS:-300}" SMART_KEYMAP_CUSTOM_KEYMAP="$keymap_path" CARGO_TARGET_DIR="{{justfile_directory()}}/target/keymap" cargo build --locked --release -j1 --package smart_keymap --target riscv32imac-unknown-none-elf --no-default-features
+keymap keymap_file=keymap:
+    keymap_path=$(./scripts/resolve-config keymap {{quote(keymap_file)}}); cd submodules/smart-keymap && SMART_KEYMAP_NICKEL_TIMEOUT_SECS="${SMART_KEYMAP_NICKEL_TIMEOUT_SECS:-300}" SMART_KEYMAP_CUSTOM_KEYMAP="$keymap_path" CARGO_TARGET_DIR="{{justfile_directory()}}/target/keymap" cargo build --locked --release -j1 --package smart_keymap --target riscv32imac-unknown-none-elf --no-default-features
 
 # Build the HID-only firmware (keyboard, mouse, and consumer reports).
 build board="ch32x-48" keymap_file=keymap: (keymap keymap_file)
@@ -37,7 +33,6 @@ build-cdc board="ch32x-48" keymap_file=keymap: (keymap keymap_file)
 
 # Rebuild against an explicitly supplied archive (e.g. the bench reference).
 build-reference profile library_directory board="ch32x-48":
-    ./scripts/prepare-deps
     BOARD={{quote(board)}} ./scripts/build-firmware {{quote(profile)}} {{quote(library_directory)}} reference
 
 # Flash a previously built image through smart-keyboard-config.
