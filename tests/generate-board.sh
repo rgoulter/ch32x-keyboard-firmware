@@ -4,17 +4,27 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 tmp=$(realpath "$(mktemp -d)")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-board="$root/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48.ncl"
+# Assemble: a disposable board-only checkout, with no Smart Keymap dependency.
+project="$tmp/project"
+mkdir -p "$project/scripts"
+cp "$root/scripts/generate-board" "$root/scripts/resolve-config" "$project/scripts/"
+cp -R "$root/ncl" "$project/ncl"
+generate="$project/scripts/generate-board"
+board="$project/ncl/boards/ch32x-48.ncl"
+unset SMART_KEYMAP_BOARD_PATH
 
-# Assemble: a valid board and variants with overlapping or USB-reserved GPIOs.
-"$root/scripts/generate-board" "$board" "$tmp/board.rs" >/dev/null
+# Act and assert: both included revisions generate without a dependency checkout.
+test "$("$generate" ch32x-48 "$tmp/board.rs")" = ch32x035f7p6
+test "$("$generate" ch32x-48/rev2025.2 "$tmp/board2025.2.rs")" = ch32x035c8t6
 cp "$tmp/board.rs" "$tmp/expected.rs"
+
+# Assemble: variants with overlapping or USB-reserved GPIOs.
 sed 's/p.B1, p.A6/p.A6, p.A6/' "$board" > "$tmp/duplicate.ncl"
 sed 's/p.B1, p.A6/p.C16, p.A6/' "$board" > "$tmp/usb.ncl"
 
 # Act and assert: reject invalid configurations without replacing the last output.
 for invalid in duplicate usb; do
-    if "$root/scripts/generate-board" "$tmp/$invalid.ncl" "$tmp/board.rs" > "$tmp/log" 2>&1; then
+    if "$generate" "$tmp/$invalid.ncl" "$tmp/board.rs" > "$tmp/log" 2>&1; then
         printf 'Unexpected valid board: %s\n' "$invalid" >&2
         exit 1
     fi

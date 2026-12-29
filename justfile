@@ -16,8 +16,8 @@ test: prepare
     ./tests/generate-board.sh
     ./tests/flash-existing.sh
     mkdir -p target/host-tests
-    ./scripts/generate-board "{{justfile_directory()}}/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48.ncl" target/boards/rev1.rs
-    ./scripts/generate-board "{{justfile_directory()}}/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/ncl/boards/ch32x-48/rev2025.2.ncl" target/boards/rev2025-2.rs
+    ./scripts/generate-board ch32x-48 target/boards/rev1.rs
+    ./scripts/generate-board ch32x-48/rev2025.2 target/boards/rev2025-2.rs
     BOARD_RS="{{justfile_directory()}}/target/boards/rev1.rs" rustc --edition 2021 --cfg 'feature="board-rev1"' --test tests/host.rs -o target/host-tests/keyboard-rev1
     target/host-tests/keyboard-rev1
     BOARD_RS="{{justfile_directory()}}/target/boards/rev2025-2.rs" rustc --edition 2021 --cfg 'feature="board-rev2025-2"' --test tests/host.rs -o target/host-tests/keyboard-rev2025-2

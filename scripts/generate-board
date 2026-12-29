@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Generate a Rust board module from the pinned Smart Keymap board definition.
+# Generate a Rust board module from the selected board definition.
 set -eu
 
 if [ "$#" -ne 2 ]; then
@@ -9,7 +9,7 @@ fi
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 definition=$("$root/scripts/resolve-config" board "$1")
 
-ncl="$root/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/keyboard/ncl"
+ncl="$root/ncl"
 # Select the MCU feature from the same definition that generated the GPIOs.
 mcu=$(nickel export --format text --import-path "$ncl" \
     "$ncl/keyboard/gpio.ncl" "$definition" --field board.mcu)

@@ -12,7 +12,7 @@ selector=$2
 mode=${3:-path}
 case "$kind" in
     board)
-        search="${SMART_KEYMAP_BOARD_PATH:-}:$root/.deps/smart-keymap/firmware/ch32x035-usb-device-compositekm-c/ncl/boards"
+        search="${SMART_KEYMAP_BOARD_PATH:-}:$root/ncl/boards"
         ;;
     keymap)
         search="${SMART_KEYMAP_KEYMAP_PATH:-}:$root/.deps/smart-keyboard-config/keymaps"

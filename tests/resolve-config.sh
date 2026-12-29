@@ -31,3 +31,10 @@ for selector in "$tmp/missing.ncl" nonexistent; do
         exit 1
     fi
 done
+
+# The included firmware boards resolve from this repository, independently
+# of the Smart Keymap dependency checkout.
+unset SMART_KEYMAP_BOARD_PATH
+test "$("$resolve" board ch32x-48)" = "$(realpath "$root/ncl/boards/ch32x-48.ncl")"
+test "$("$resolve" board ch32x-48/rev2025.2)" = "$(realpath "$root/ncl/boards/ch32x-48/rev2025.2.ncl")"
+test "$("$resolve" board ch32x-48/rev2025.2 name)" = ch32x-48-rev2025.2

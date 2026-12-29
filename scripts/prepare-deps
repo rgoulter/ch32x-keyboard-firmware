@@ -9,7 +9,6 @@ mkdir -p .deps
 hal_rev=8c1251a8cc3437944df0c03abd439734ab628a7f
 keymap_rev=cb2f834b5494dce978b28b0d17ba7382347022da
 config_rev=11b79a52ee8c2e7308b5f5b6f9c7d66c554dcca4
-keymap_patch="$root/patches/smart-keymap-board-mcu.patch"
 
 checkout() {
     destination=$1 source=$2 revision=$3
@@ -26,26 +25,14 @@ checkout() {
         printf 'Wrong dependency revision in %s; remove the disposable checkout to refetch.\n' "$destination" >&2
         exit 1
     fi
-    if ! git -C "$destination" diff --quiet --; then
-        printf 'Unstaged modifications in %s; refusing to build.\n' "$destination" >&2
-        exit 1
-    fi
-}
-
-apply_reviewed_patch() {
-    checkout_dir=$1 patch=$2
-    if git -C "$checkout_dir" diff --cached --quiet --; then
-        git -C "$checkout_dir" apply --index "$patch"
-    fi
-    if ! git -C "$checkout_dir" diff --cached --binary --full-index --no-ext-diff HEAD | cmp -s - "$patch"; then
-        printf 'Dependency %s does not match the reviewed patch: %s\n' "$checkout_dir" "$patch" >&2
+    if ! git -C "$destination" diff --quiet -- || ! git -C "$destination" diff --cached --quiet --; then
+        printf 'Modified dependency %s; remove the disposable checkout to refetch.\n' "$destination" >&2
         exit 1
     fi
 }
 
 prepare_hal() {
     checkout .deps/ch32-hal "${CH32_HAL_SOURCE:-https://github.com/rgoulter/ch32-rs--ch32-hal.git}" "$hal_rev"
-    git -C .deps/ch32-hal diff --cached --quiet --
 }
 
 prepare_hal
@@ -54,8 +41,6 @@ case "${1:-all}" in
     all)
         checkout .deps/smart-keymap "${SMART_KEYMAP_SOURCE:-https://github.com/rgoulter/smart-keymap.git}" "$keymap_rev"
         checkout .deps/smart-keyboard-config "${SMART_KEYBOARD_CONFIG_SOURCE:-https://github.com/rgoulter/smart-keyboard-config.git}" "$config_rev"
-        apply_reviewed_patch .deps/smart-keymap "$keymap_patch"
-        git -C .deps/smart-keyboard-config diff --cached --quiet --
         ;;
     *) printf 'Usage: %s [hal|all]\n' "$0" >&2; exit 2 ;;
 esac
