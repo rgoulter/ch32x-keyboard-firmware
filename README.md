@@ -144,14 +144,19 @@ Once upstream contains the driver, change the HAL source URL and revision in
 by the hardware regression tests.
 The linker uses the HAL's CH32X035 memory region to enforce flash and RAM placement.
 
-The earlier bench revisions `553d647` (HID-only) and `3a28cc7` (CDC)
-were hardware-tested on CH32X-48 rev 1.
-The HID-only build was confirmed to type, handle tap-hold, consumer and mouse
-reports and enter the bootloader. The CDC build was confirmed to type while
-streaming counters; the full HID regression suite was not repeated in CDC mode.
-Those tests used a prebuilt Smart Keymap archive.
-The default build here regenerates the keymap from pinned source, so it is not
-claimed to be identical to the tested image until the board is retested.
+### Hardware verification
+
+- CH32X-48 (7 × 7 matrix): earlier builds with a prebuilt Smart Keymap
+  archive were tested for typing, tap-hold, consumer and mouse reports,
+  bootloader entry, and concurrent CDC diagnostics.
+  The current source-built images still need a full hardware retest.
+- CH32X-48 rev 2025.2 (4 × 12 matrix): the source-built HID image was tested
+  for typing, tap-hold, chords and both ways of entering ROM ISP.
+  The CDC image also typed and streamed diagnostic counters.
+- Both rev 2025.2 profiles can hang during rapid multi-key typing;
+  the heartbeat LED stops and the host may repeat the last held key.
+  A similar failure has been observed with the C firmware.
+  The cause is not yet known; unplug and reconnect USB to recover.
 
 For reproducing the link against the previously tested archive, use
 `just build-reference hid /absolute/path/to/keymap-lib` (or `cdc`).
@@ -159,11 +164,11 @@ The directory must contain `libsmart_keymap.a`.
 The resulting image is written with a `-reference` suffix so it cannot overwrite
 a source-built image.
 
-The source-built rev 2025.2 HID image at `ca7589c`, using the reviewed HAL driver,
-was flashed on the LQFP-48 board and typing was confirmed.
-Retest the generated board firmware on both physical boards, including tap-hold,
-consumer/mouse reports and BOOT, then repeat with CDC enabled.
-
 The pinned Smart Keymap checkout carries a temporary patch adding board MCU metadata
 and the canonical `rev2025.2` definition.
 Remove the patch when updating the pin to a revision containing that change.
+
+## License
+
+Licensed under either [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE)
+ at your option.
