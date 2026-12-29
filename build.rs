@@ -10,7 +10,7 @@ fn main() {
     assert!(board.is_file(), "missing {}", board.display());
     println!("cargo:rerun-if-changed={}", board.display());
 
-    // The same prebuilt C ABI that the board-tested firmware used.
+    // Link the archive that implements the C ABI declared in src/smart_keymap.rs.
     println!("cargo:rerun-if-env-changed=SMART_KEYMAP_LIB_DIR");
     let directory = PathBuf::from(
         env::var_os("SMART_KEYMAP_LIB_DIR").expect("build the keymap with 'just build', or set SMART_KEYMAP_LIB_DIR"),

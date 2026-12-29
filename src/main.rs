@@ -23,8 +23,8 @@ use smart_keymap::{
 use usb_device::prelude::*;
 use usbd_hid::hid_class::HIDClass;
 
-// Keyboard report descriptor with an LED output report, from the rev 1
-// firmware (`KeyRepDesc`): 8 input bytes + 1 LED output byte.
+// Eight input bytes: modifiers, reserved byte and six key usages.
+// One output byte: host lock LEDs.
 const KEYBOARD_DESCRIPTOR: &[u8] = &[
     0x05, 0x01, 0x09, 0x06, 0xa1, 0x01, 0x05, 0x07, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95,
     0x08, 0x81, 0x02, 0x95, 0x01, 0x75, 0x08, 0x81, 0x01, 0x95, 0x03, 0x75, 0x01, 0x05, 0x08, 0x19, 0x01, 0x29, 0x03,
@@ -32,7 +32,7 @@ const KEYBOARD_DESCRIPTOR: &[u8] = &[
     0x29, 0x91, 0x81, 0x00, 0xc0,
 ];
 
-// Four input bytes: buttons, X, Y, wheel (same shape as the composite demo).
+// Four input bytes: buttons, relative X, relative Y and vertical wheel.
 const MOUSE_DESCRIPTOR: &[u8] = &[
     0x05, 1, 0x09, 2, 0xa1, 1, 0x09, 1, 0xa1, 0, 0x05, 9, 0x19, 1, 0x29, 3, 0x15, 0, 0x25, 1, 0x95, 3, 0x75, 1, 0x81,
     2, 0x95, 1, 0x75, 5, 0x81, 3, 0x05, 1, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 8, 0x95,
@@ -46,8 +46,8 @@ const CONSUMER_DESCRIPTOR: &[u8] = &[
 ];
 
 fn reclaim_swd_for_matrix() {
-    // KEYBOARD_DISABLE_SWD from the rev 1 firmware: PA6/PA7 are matrix pins,
-    // so release them from the debug function (PCFR1 SW_CFG = 0b100).
+    // Release the debug-interface pins for use as matrix GPIO.
+    // AFIO.PCFR1.SW_CFG = 0b100 disables the debug interface.
     hal::pac::RCC.apb2pcenr().modify(|w| w.set_afioen(true));
     hal::pac::AFIO.pcfr1().modify(|w| w.set_sw_cfg(0b100));
 }
@@ -115,7 +115,7 @@ fn main() -> ! {
     }
 
     unsafe {
-        // Callback first, then init: the rev 1 `keyboard_init` order.
+        // Make the bootloader callback available before initializing the keymap.
         keymap_register_callback(KEYMAP_CALLBACK_BOOTLOADER, Some(reset_to_bootloader));
         keymap_init();
     }
@@ -244,8 +244,8 @@ fn main() -> ! {
         debouncer.update(&raw, |index, pressed| unsafe {
             keymap_register_input_event(KeymapInputEvent::from_key_state(index as u16, pressed));
         });
-        // Match the tested branch: preserve short edges while writes are
-        // busy, and stop pulling keymap reports if the bounded queue fills.
+        // Queue report changes while USB writes are pending; pause keymap ticks
+        // when the queue is full rather than discard a report.
         #[cfg(feature = "sync-usb-cdc")]
         diagnostics.tick(pending.full());
         if !pending.full() {

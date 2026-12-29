@@ -58,7 +58,7 @@ impl ReportState {
     }
 
     /// Record the exact bytes handed to an endpoint. Each interface is
-    /// acknowledged independently, matching the rev 1 foreground.
+    /// acknowledged independently after its write succeeds.
     pub fn acknowledge_keyboard(&mut self, sent: [u8; KEYBOARD_LEN]) {
         self.acked.keyboard = sent;
     }

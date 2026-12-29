@@ -4,7 +4,7 @@ let C = import "keyboard/contracts.ncl" in
   gpio_pins | C.GpioPins,
 
   board | C.Board = {
-    # Target used by the tested USB firmware for the TSSOP-20 board.
+    # HAL feature for the TSSOP-20 board.
     mcu = "ch32x035f7p6",
 
     matrix =
