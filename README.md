@@ -1,17 +1,8 @@
 # CH32X keyboard firmware
 
-Wired USB firmware for CH32X035 keyboards, integrating the
-[Smart Keymap](https://github.com/rgoulter/smart-keymap) engine with
-[ch32-hal](https://github.com/rgoulter/ch32-rs--ch32-hal).
-Both CH32X-48 board revisions have a 4 × 12 ortholinear layout.
-
-- `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 48 populated switches.
-- `ch32x-48/rev2025.2`: LQFP-48, 4 × 12 electrical matrix, CH32X035C8T6.
-
-The HID-only build provides keyboard, mouse and consumer reports.
-Horizontal mouse scrolling and custom Smart Keymap codes are not exposed.
-The USB IDs below are experimental bench IDs, not allocated product identifiers.
-An optional CDC interface provides diagnostic counters alongside the HID interfaces.
+USB HID keyboard firmware for CH32X035 keyboards,
+integrating the [Smart Keymap](https://github.com/rgoulter/smart-keymap) engine
+with [ch32-hal](https://github.com/rgoulter/ch32-rs--ch32-hal).
 
 ## Build
 
