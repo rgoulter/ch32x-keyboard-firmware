@@ -1,6 +1,6 @@
 set shell := ["sh", "-eu", "-c"]
 
-keymap := env_var_or_default("SMART_KEYMAP_CUSTOM_KEYMAP", "ortho-4x12")
+keymap := env_var_or_default("SMART_KEYMAP_CUSTOM_KEYMAP", "ortho-4x12-qwerty")
 keymap_lib := justfile_directory() + "/target/keymap/riscv32imac-unknown-none-elf/release"
 
 default:
@@ -49,4 +49,4 @@ flash board keymap_file profile="hid":
 fmt-check:
     rustfmt --edition 2021 --check src/main.rs tests/host.rs build.rs
 
-check: fmt-check test build build-cdc (build "ch32x-48/rev2025.2") (build-cdc "ch32x-48/rev2025.2") (build "ch32x-60-improved" "ansi-66-rgoulter") (build-cdc "ch32x-60-improved" "ansi-66-rgoulter") (build "ch32x-75" "ortho-5x15") (build-cdc "ch32x-75" "ortho-5x15")
+check: fmt-check test build build-cdc (build "ch32x-48/rev2025.2") (build-cdc "ch32x-48/rev2025.2") (build "ch32x-60-improved" "ansi-66-qwerty") (build-cdc "ch32x-60-improved" "ansi-66-qwerty") (build "ch32x-75" "ortho-5x15-qwerty") (build-cdc "ch32x-75" "ortho-5x15-qwerty")
