@@ -39,6 +39,31 @@ test "$("$resolve" board ch32x-48)" = "$(realpath "$root/ncl/boards/ch32x-48.ncl
 test "$("$resolve" board ch32x-48/rev2025.2)" = "$(realpath "$root/ncl/boards/ch32x-48/rev2025.2.ncl")"
 test "$("$resolve" board ch32x-48/rev2025.2 name)" = ch32x-48-rev2025.2
 
-# The default keymap resolves from the configuration submodule.
+# All example keymaps resolve from this repository. External paths still
+# take precedence over names that are also bundled here.
 unset SMART_KEYMAP_KEYMAP_PATH
-test "$("$resolve" keymap ortho-4x12)" = "$(realpath "$root/submodules/smart-keyboard-config/keymaps/ortho-4x12/keymap.ncl")"
+for keymap in ortho-4x12-qwerty ansi-66-qwerty ortho-5x15-qwerty; do
+    test "$("$resolve" keymap "$keymap")" = "$(realpath "$root/ncl/keymaps/$keymap.ncl")"
+done
+touch "$tmp/first/ortho-4x12-qwerty.ncl"
+test "$(
+    SMART_KEYMAP_KEYMAP_PATH="$tmp/first" "$resolve" keymap ortho-4x12-qwerty
+)" = "$tmp/first/ortho-4x12-qwerty.ncl"
+
+# Compare the compiled keymap size with each corresponding board's logical
+# key count (not the electrical matrix dimensions).
+check_example() {
+    board_file=$("$resolve" board "$1")
+    keymap_file=$("$resolve" keymap "$2")
+    board_count=$(nickel export --field board.matrix.key_count --import-path "$root/ncl" "$root/ncl/board-codegen.ncl" "$board_file")
+    keymap_count=$(nickel export --field key_count --import-path "$root/submodules/smart-keymap/ncl" \
+        keymap-codegen.ncl keymap-ncl-to-json.ncl "$root/tests/keymap-count.ncl" "$keymap_file")
+    test "$board_count" = "$keymap_count" || {
+        printf '%s: board has %s keys, keymap has %s\n' "$1" "$board_count" "$keymap_count" >&2
+        exit 1
+    }
+}
+check_example ch32x-48 ortho-4x12-qwerty
+check_example ch32x-48/rev2025.2 ortho-4x12-qwerty
+check_example ch32x-60-improved ansi-66-qwerty
+check_example ch32x-75 ortho-5x15-qwerty

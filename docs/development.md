@@ -3,8 +3,9 @@
 ## Dependencies
 
 Cargo fetches the pinned ch32-hal revision.
-Git submodules pin Smart Keymap and smart-keyboard-config;
- initialize them with `git submodule update --init`.
+A Git submodule pins Smart Keymap;
+ initialize it with `git submodule update --init`.
+The included example keymaps require no other configuration repository.
 Set `CARGO_NET_OFFLINE=true` once the Cargo cache and submodules are populated.
 
 For local HAL development, temporarily add a patch to `.cargo/config.toml`:

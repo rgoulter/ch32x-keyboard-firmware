@@ -14,12 +14,12 @@ CH32X keyboard designs from [Keyboard Labs](https://github.com/rgoulter/keyboard
 
 ## Build
 
-Initialize the submodules and enter the development environment with [devenv](https://devenv.sh/).
+Initialize the Smart Keymap submodule and enter the development environment with [devenv](https://devenv.sh/).
 
 ```sh
 git submodule update --init
 devenv shell
-just build ch32x-48 ortho-4x12
+just build ch32x-48 ortho-4x12-qwerty
 ```
 
 Use `just build BOARD KEYMAP` to build USB HID firmware,
@@ -32,26 +32,33 @@ For offline builds and linking a prebuilt Smart Keymap library, see [development
 
 The board definitions in [`ncl/boards/`](ncl/boards/) describe the MCU,
  matrix, GPIO pins and mapping from switch positions to logical key indices.
-The keymaps from [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config)
- are in `submodules/smart-keyboard-config/keymaps/`.
+Simple QWERTY example keymaps are included in [`ncl/keymaps/`](ncl/keymaps/).
+[Smart Keyboard Config](https://github.com/rgoulter/smart-keyboard-config) is an example of a
+ separate configuration repository that consumes this firmware.
 
-- `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 4 × 12 ortholinear layout.
-- `ch32x-48/rev2025.2`: LQFP-48, CH32X035C8T6, 4 × 12 ortholinear matrix.
+- `ch32x-48`: TSSOP-20, 7 × 7 electrical matrix, 4 × 12 ortholinear layout; `ortho-4x12-qwerty`.
+- `ch32x-48/rev2025.2`: LQFP-48, CH32X035C8T6, 4 × 12 ortholinear matrix; `ortho-4x12-qwerty`.
 - `ch32x-60-improved`: CH32X035C8T6, 66-key ANSI layout with six thumb keys;
-   `ansi-66-rgoulter` or `ansi-66-extend`.
-- `ch32x-75`: CH32X035C8T6, 5 × 15 ortholinear matrix; `ortho-5x15`.
+   `ansi-66-qwerty`.
+- `ch32x-75`: CH32X035C8T6, 5 × 15 ortholinear matrix; `ortho-5x15-qwerty`.
 
 The CH32X-60 Improved and CH32X-75 board definitions are not yet hardware-tested.
-Without arguments, `just build` uses `ch32x-48` and `ortho-4x12`.
+Without arguments, `just build` uses `ch32x-48` and `ortho-4x12-qwerty`.
+Hold the fourth key on the bottom row for the number/function layer.
 
 Set `SMART_KEYMAP_BOARD_PATH` and `SMART_KEYMAP_KEYMAP_PATH`
- to colon-separated directories to search before the included boards and pinned keymaps.
+ to colon-separated directories to search before the included boards and example keymaps.
 A board identifier such as `ch32x-48/rev2025.2` resolves to
  `ch32x-48/rev2025.2.ncl` or `ch32x-48/rev2025.2/board.ncl`;
  a keymap identifier such as `ortho-4x12` resolves to `ortho-4x12.ncl` or `ortho-4x12/keymap.ncl`.
 Rust keymap files are also supported.
 Choose a keymap with the same number of logical keys as the board.
 Absolute paths or paths starting with `./` or `../` select a particular file directly.
+For example, a separate keyboard configuration checkout can provide its own layout:
+
+```sh
+just build ch32x-48 /path/to/smart-keyboard-config/keymaps/ortho-4x12/keymap.ncl
+```
 
 Each build produces an ELF file, binary, SHA-256 checksum and build information in `target/flash/`,
  named after the board, keymap and USB variant.
@@ -60,12 +67,12 @@ Slashes in identifiers are replaced with hyphens; explicit filenames use the ste
 
 ## Flash
 
-Enter the ROM bootloader using the keymap's BOOT action,
+Enter the ROM bootloader using the keymap's BOOT action (if provided),
  or hold SW1_1 while reconnecting USB on the included boards.
 Flash the binary for your board using [wchisp](https://github.com/ch32-rs/wchisp), for example:
 
 ```sh
-wchisp flash target/flash/ch32x-48-ortho-4x12-hid.bin
+wchisp flash target/flash/ch32x-48-ortho-4x12-qwerty-hid.bin
 ```
 
 If you use the [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config)
