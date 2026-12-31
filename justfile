@@ -9,6 +9,7 @@ default:
 # Host tests exercise matrix debounce, report queuing, and the CDC protocol.
 test:
     ./tests/resolve-config.sh
+    nickel export tests/board-codegen.ncl --field evaluated_checks >/dev/null
     ./tests/generate-board.sh
     ./tests/flash-existing.sh
     mkdir -p target/host-tests

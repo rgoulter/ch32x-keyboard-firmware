@@ -20,16 +20,29 @@ test "$("$generate" ch32x-60-improved "$tmp/board60.rs")" = ch32x035c8t6
 test "$("$generate" ch32x-75 "$tmp/board75.rs")" = ch32x035c8t6
 cp "$tmp/board.rs" "$tmp/expected.rs"
 
-# Assemble: variants with overlapping or USB-reserved GPIOs.
+# Assemble: variants with invalid pins, matrix shape, and key mapping.
 sed 's/p.B1, p.A6/p.A6, p.A6/' "$board" > "$tmp/duplicate.ncl"
 sed 's/p.B1, p.A6/p.C16, p.A6/' "$board" > "$tmp/usb.ncl"
+sed 's/key_count = 48/key_count = 0/' "$board" > "$tmp/empty.ncl"
+sed 's/"row_to_col"/"unsupported"/' "$board" > "$tmp/direction.ncl"
+sed "s/'Key rowwise_index/'Key 0/" "$board" > "$tmp/coverage.ncl"
+sed 's/disable_swd = true,/disable_swd = true, split.enabled = true,/' "$board" > "$tmp/split.ncl"
 
 # Act and assert: reject invalid configurations without replacing the last output.
-for invalid in duplicate usb; do
+reject_board() {
+    invalid=$1
+    message=$2
     if "$generate" "$tmp/$invalid.ncl" "$tmp/board.rs" > "$tmp/log" 2>&1; then
         printf 'Unexpected valid board: %s\n' "$invalid" >&2
         exit 1
     fi
+    grep -q "$message" "$tmp/log"
     cmp "$tmp/board.rs" "$tmp/expected.rs"
-done
-grep -q 'reserved for USB' "$tmp/log"
+}
+
+reject_board duplicate 'assigns a GPIO pin more than once'
+reject_board usb 'reserved for USB'
+reject_board empty 'nonempty matrix and key count representable by i16 indices'
+reject_board direction 'Unsupported matrix implementation'
+reject_board coverage 'map every logical key index exactly once'
+reject_board split 'Split matrix transport is not supported'
