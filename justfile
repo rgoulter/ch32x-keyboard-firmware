@@ -17,13 +17,37 @@ test:
     ./scripts/generate-board ch32x-48/rev2025.2 target/boards/rev2025-2.rs
     ./scripts/generate-board ch32x-60-improved target/boards/ansi-66.rs
     ./scripts/generate-board ch32x-75 target/boards/ortho-75.rs
-    BOARD_RS="{{justfile_directory()}}/target/boards/rev1.rs" rustc --edition 2021 --cfg 'feature="board-rev1"' --test tests/host.rs -o target/host-tests/keyboard-rev1
+    BOARD_RS="{{justfile_directory()}}/target/boards/rev1.rs" \
+        rustc \
+            --edition 2021 \
+            --cfg 'feature="board-rev1"' \
+            --test \
+            --emit link=target/host-tests/keyboard-rev1 \
+            tests/host.rs
     target/host-tests/keyboard-rev1
-    BOARD_RS="{{justfile_directory()}}/target/boards/rev2025-2.rs" rustc --edition 2021 --cfg 'feature="board-rev2025-2"' --test tests/host.rs -o target/host-tests/keyboard-rev2025-2
+    BOARD_RS="{{justfile_directory()}}/target/boards/rev2025-2.rs" \
+        rustc \
+            --edition 2021 \
+            --cfg 'feature="board-rev2025-2"' \
+            --test \
+            --emit link=target/host-tests/keyboard-rev2025-2 \
+            tests/host.rs
     target/host-tests/keyboard-rev2025-2
-    BOARD_RS="{{justfile_directory()}}/target/boards/ansi-66.rs" rustc --edition 2021 --cfg 'feature="board-ansi-66"' --test tests/host.rs -o target/host-tests/keyboard-ansi-66
+    BOARD_RS="{{justfile_directory()}}/target/boards/ansi-66.rs" \
+        rustc \
+            --edition 2021 \
+            --cfg 'feature="board-ansi-66"' \
+            --test \
+            --emit link=target/host-tests/keyboard-ansi-66 \
+            tests/host.rs
     target/host-tests/keyboard-ansi-66
-    BOARD_RS="{{justfile_directory()}}/target/boards/ortho-75.rs" rustc --edition 2021 --cfg 'feature="board-ortho-75"' --test tests/host.rs -o target/host-tests/keyboard-ortho-75
+    BOARD_RS="{{justfile_directory()}}/target/boards/ortho-75.rs" \
+        rustc \
+            --edition 2021 \
+            --cfg 'feature="board-ortho-75"' \
+            --test \
+            --emit link=target/host-tests/keyboard-ortho-75 \
+            tests/host.rs
     target/host-tests/keyboard-ortho-75
 
 # Generate Smart Keymap for the configured key layout.
