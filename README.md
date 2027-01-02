@@ -82,10 +82,9 @@ Flash the binary for your board using [wchisp](https://github.com/ch32-rs/wchisp
 wchisp flash target/flash/ch32x-48-ortho-4x12-qwerty-hid.bin
 ```
 
-If you use the [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config)
- flashing workflow, `just flash BOARD KEYMAP` verifies the checksum before invoking its `wch-flash` recipe.
-This optional recipe uses direnv in that checkout;
- set `SMART_KEYBOARD_CONFIG_FLASH_DIR` if the checkout is not at `~/github/rgoulter/smart-keyboard-config`.
+With `wchisp` on your PATH, `just flash BOARD KEYMAP` verifies the checksum of the previously built HID image,
+ waits up to 30 seconds for the WCH ISP bootloader, and flashes the image.
+Use `just flash BOARD KEYMAP cdc` for a CDC image.
 
 ## Limitations
 

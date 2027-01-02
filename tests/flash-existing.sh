@@ -6,19 +6,29 @@ tmp=$(realpath "$(mktemp -d)")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
 # assemble: a disposable project with the actual flash entrypoint and fake hardware command.
-mkdir -p "$tmp/scripts" "$tmp/target/flash" "$tmp/config" "$tmp/bin" "$tmp/boards" "$tmp/keymaps"
+mkdir -p "$tmp/scripts" "$tmp/target/flash" "$tmp/bin" "$tmp/boards" "$tmp/keymaps"
 cp "$root/justfile" "$tmp/justfile"
-cp "$root/scripts/flash-existing" "$root/scripts/resolve-config" "$tmp/scripts/"
+cp "$root/scripts/flash-existing" "$root/scripts/resolve-config" "$root/scripts/await-bootloader" "$tmp/scripts/"
 touch "$tmp/boards/board.ncl" "$tmp/keymaps/layout.ncl"
 export SMART_KEYMAP_BOARD_PATH="$tmp/boards" SMART_KEYMAP_KEYMAP_PATH="$tmp/keymaps"
-export SMART_KEYBOARD_CONFIG_FLASH_DIR="$tmp/config" FLASH_LOG="$tmp/flash.log"
+export FLASH_LOG="$tmp/flash.log" BOOTLOADER_READY="$tmp/bootloader-ready"
 export SMART_KEYMAP_CUSTOM_KEYMAP=layout
 cd "$tmp"
-cat > "$tmp/bin/direnv" <<'FAKE'
+cat > "$tmp/bin/wchisp" <<'FAKE'
 #!/usr/bin/env sh
-printf '%s\n' "$PWD" "$@" > "$FLASH_LOG"
+printf '%s\n' "$@" >> "$FLASH_LOG"
+case "$1" in
+    info)
+        if [ ! -e "$BOOTLOADER_READY" ]; then
+            touch "$BOOTLOADER_READY"
+            exit 1
+        fi
+        ;;
+    flash) test "$#" -eq 2 ;;
+    *) exit 2 ;;
+esac
 FAKE
-chmod +x "$tmp/bin/direnv"
+chmod +x "$tmp/bin/wchisp"
 export PATH="$tmp/bin:$PATH"
 image="$tmp/target/flash/board-layout-hid"
 printf 'firmware' > "$image.bin"
@@ -41,16 +51,17 @@ done
 # act: flash the named verified artifact, defaulting only the profile to HID.
 just flash board layout
 
-# assert: exact physical invocation and no launch for a modified binary.
-printf '%s\n' "$tmp/config" exec . just wch-flash "$image.bin" > "$tmp/expected.log"
+# assert: retry the bootloader probe and flash exactly the selected image.
+printf '%s\n' info info flash "$image.bin" > "$tmp/expected.log"
 cmp "$FLASH_LOG" "$tmp/expected.log"
 
 # An explicit CDC profile selects its own binary.
 cdc="$tmp/target/flash/board-layout-cdc"
 printf 'cdc firmware' > "$cdc.bin"
 shasum -a 256 "$cdc.bin" > "$cdc.sha256"
+rm "$FLASH_LOG"
 just flash board layout cdc
-printf '%s\n' "$tmp/config" exec . just wch-flash "$cdc.bin" > "$tmp/expected.log"
+printf '%s\n' info flash "$cdc.bin" > "$tmp/expected.log"
 cmp "$FLASH_LOG" "$tmp/expected.log"
 
 rm "$FLASH_LOG"
@@ -61,3 +72,18 @@ if just flash board layout hid > "$tmp/error.log" 2>&1; then
 fi
 test ! -e "$FLASH_LOG"
 grep -q 'checksum mismatch' "$tmp/error.log"
+
+# assemble: a valid image but an expired bootloader wait.
+printf 'firmware' > "$image.bin"
+cat > "$tmp/bin/timeout" <<'FAKE'
+#!/usr/bin/env sh
+test "$1" -eq 30 || exit 2
+exit 124
+FAKE
+chmod +x "$tmp/bin/timeout"
+
+# act and assert: a timeout must not invoke the flasher.
+status=0
+just flash board layout > "$tmp/error.log" 2>&1 || status=$?
+test "$status" -eq 124
+test ! -e "$FLASH_LOG"
