@@ -20,10 +20,6 @@ CH32X keyboard designs from [Keyboard Labs](https://github.com/rgoulter/keyboard
 
 <img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-75-lpr/ch32x-75.JPG" alt="CH32X-75-LPR" width="600" />
 
-[CH32X-36](https://github.com/rgoulter/keyboard-labs#ch32x-36-low-budget-36-key-split-keyboard-with-smt-components), a 36-key split keyboard (not yet supported by this firmware).
-
-<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-36/ch32x-36.JPG" alt="CH32X-36" width="600" />
-
 ## Build
 
 Initialize the Smart Keymap submodule and enter the development environment with [devenv](https://devenv.sh/).
@@ -54,7 +50,6 @@ Simple QWERTY example keymaps are included in [`ncl/keymaps/`](ncl/keymaps/).
    `ansi-66-qwerty`.
 - `ch32x-75`: CH32X035C8T6, 5 × 15 ortholinear matrix; `ortho-5x15-qwerty`.
 
-The CH32X-60 Improved and CH32X-75 board definitions are not yet hardware-tested.
 Without arguments, `just build` uses `ch32x-48` and `ortho-4x12-qwerty`.
 Hold the fourth key on the bottom row for the number/function layer.
 
@@ -93,10 +88,6 @@ This optional recipe uses direnv in that checkout;
  set `SMART_KEYBOARD_CONFIG_FLASH_DIR` if the checkout is not at `~/github/rgoulter/smart-keyboard-config`.
 
 ## Limitations
-
-Rapid multi-key typing can hang the firmware.
-A similar hang occurs with the C firmware.
-Disconnect and reconnect USB to recover.
 
 Keyboard, mouse and consumer reports are supported;
  horizontal mouse scrolling and custom Smart Keymap codes are not exposed.
