@@ -137,6 +137,7 @@ fn reclaim_swd_for_matrix() {
 fn enter_rom_isp() -> ! {
     use hal::pac::flash::regs;
     use hal::pac::{pfic, FLASH, PFIC};
+
     // Unlock boot mode, select the ROM ISP region, and reset the core.
     for key in [0x45670123, 0xcdef89ab] {
         FLASH.keyr().write_value(regs::Keyr(key));
@@ -144,10 +145,12 @@ fn enter_rom_isp() -> ! {
     for key in [0x45670123, 0xcdef89ab] {
         FLASH.boot_modekeyp().write_value(regs::BootModekeyp(key));
     }
+
     FLASH.statr().modify(|r| r.0 &= !(1 << 14));
     FLASH.statr().modify(|r| r.0 |= 1 << 14);
     FLASH.ctlr().modify(|r| r.0 |= 0x80);
     PFIC.cfgr().write_value(pfic::regs::Cfgr(0xbeef0080));
+
     loop {
         core::hint::spin_loop();
     }
@@ -162,13 +165,16 @@ fn phy_config() -> hal::usbfs::Config {
     // Select the USB PHY and pull-up settings from the MCU supply voltage.
     // The CH32X035 PWR registers are not exposed by this PAC.
     use core::ptr::{read_volatile, write_volatile};
+
     hal::pac::RCC.apb1pcenr().modify(|w| w.set_pwren(true));
     let ctl = 0x4000_7000 as *mut u32;
     let status = 0x4000_7004 as *const u32;
+
     unsafe { write_volatile(ctl, (read_volatile(ctl) & !0x60) | 0x60) };
     hal::delay::Delay.delay_us(10);
     let usb_phy_v33 = unsafe { read_volatile(status) & 4 != 0 };
     unsafe { write_volatile(ctl, read_volatile(ctl) & !0x60) };
+
     hal::usbfs::Config {
         usb_phy_v33,
         udp_pue: if usb_phy_v33 { 0b11 } else { 0b10 },
@@ -206,6 +212,7 @@ fn main() -> ! {
     const ENDPOINTS: usize = 8;
     #[cfg(not(feature = "sync-usb-cdc"))]
     const ENDPOINTS: usize = 4;
+
     static BUFFERS: static_cell::StaticCell<[EndpointDataBuffer<64>; ENDPOINTS]> = static_cell::StaticCell::new();
     let buffers = BUFFERS.init_with(|| core::array::from_fn(|_| EndpointDataBuffer::<64>::default()));
     let allocator = usb_device::bus::UsbBusAllocator::new(Bus::<ENDPOINTS>::new_with_config(
@@ -215,15 +222,18 @@ fn main() -> ! {
         buffers,
         phy_config(),
     ));
+
     let mut keyboard = HIDClass::new_ep_in(&allocator, KEYBOARD_DESCRIPTOR, 1);
     let mut mouse = HIDClass::new_ep_in(&allocator, MOUSE_DESCRIPTOR, 1);
     let mut consumer = HIDClass::new_ep_in(&allocator, CONSUMER_DESCRIPTOR, 1);
     #[cfg(feature = "sync-usb-cdc")]
     let mut cdc = usbd_serial::CdcAcmClass::new(&allocator, 64);
+
     #[cfg(feature = "sync-usb-cdc")]
     let (pid, name) = (0xcaf6, "CH32X Smart Keymap + diagnostics");
     #[cfg(not(feature = "sync-usb-cdc"))]
     let (pid, name) = (0xcaf5, "CH32X polled Smart Keymap");
+
     let usb_builder = UsbDeviceBuilder::new(&allocator, UsbVidPid(0xc0de, pid))
         .strings(&[StringDescriptors::default().product(name)])
         .unwrap();
@@ -233,6 +243,7 @@ fn main() -> ! {
 
     let mut debouncer = debounce::MatrixDebouncer::new();
     let mut raw = [false; KEY_COUNT];
+
     let mut report = KeymapHidReport {
         keyboard: [0; 8],
         consumer: [0; 4],
@@ -247,6 +258,7 @@ fn main() -> ! {
     };
     let mut pending = ReportQueue::<16>::new();
     let mut state = ReportState::new();
+
     let mut deadline = Instant::now();
     let mut heartbeat = 0;
     let mut was_configured = false;
@@ -259,12 +271,14 @@ fn main() -> ! {
         let usb_work = usb.poll(&mut [&mut keyboard, &mut mouse, &mut consumer, &mut cdc]);
         #[cfg(not(feature = "sync-usb-cdc"))]
         usb.poll(&mut [&mut keyboard, &mut mouse, &mut consumer]);
+
         let configured = usb.state() == UsbDeviceState::Configured;
         if was_configured && !configured {
             pending = ReportQueue::new();
             state = ReportState::new();
         }
         was_configured = configured;
+
         #[cfg(feature = "sync-usb-cdc")]
         {
             if configured && cdc.dtr() {
@@ -280,23 +294,28 @@ fn main() -> ! {
                 diagnostics.trace = false;
             }
         }
+
         // Consume the keyboard SET_REPORT LED output so the host can
         // keep sending updates. The board LED remains a heartbeat.
         let _ = keyboard.pull_raw_report(&mut [0]);
+
         if configured {
             if state.settled() {
                 if let Some(next) = pending.pop() {
                     state.start(next);
                 }
             }
+
             if state.current.keyboard != state.acked.keyboard
                 && keyboard.push_raw_input(&state.current.keyboard).is_ok()
             {
                 state.acknowledge_keyboard(state.current.keyboard);
             }
+
             if state.mouse_pending() && mouse.push_raw_input(&state.current.mouse).is_ok() {
                 state.acknowledge_mouse(state.current.mouse);
             }
+
             if state.current.consumer != state.acked.consumer
                 && consumer.push_raw_input(&state.current.consumer).is_ok()
             {
@@ -312,6 +331,7 @@ fn main() -> ! {
         if deadline <= now {
             deadline = now + Duration::from_millis(1);
         }
+
         for (drive_index, drive) in drive_pins.iter_mut().enumerate() {
             drive.set_low();
             hal::delay::Delay.delay_us(5);
@@ -323,9 +343,11 @@ fn main() -> ! {
             }
             drive.set_high();
         }
+
         debouncer.update(&raw, |index, pressed| unsafe {
             keymap_register_input_event(KeymapInputEvent::from_key_state(index as u16, pressed));
         });
+
         // Queue report changes while USB writes are pending; pause keymap ticks
         // when the queue is full rather than discard a report.
         #[cfg(feature = "sync-usb-cdc")]
@@ -340,11 +362,13 @@ fn main() -> ! {
                 });
             }
         }
+
         heartbeat += 1;
         if heartbeat == 1000 {
             if let Some(led) = board_led.as_mut() {
                 led.toggle();
             }
+
             #[cfg(feature = "sync-usb-cdc")]
             if diagnostics.trace {
                 diagnostics.response(diagnostics::Command::Status, |bytes| cdc.write_packet(bytes).is_ok());

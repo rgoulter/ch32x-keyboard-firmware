@@ -1,6 +1,7 @@
 # Generate the Rust matrix and GPIO initialization from Smart Keymap's Board contract.
 let C = import "keyboard/contracts.ncl" in
 let pin_name = fun { port, pin, .. } => "P%{port}%{std.to_string pin}" in
+
 {
   board | C.Board,
 

@@ -9,6 +9,7 @@ fn sample(stable: bool, previous: bool, raw: bool, count: u8) -> (u8, bool) {
     if raw == stable || raw != previous {
         return (0, false);
     }
+
     let count = count + 1;
     (count, count >= 5)
 }
@@ -58,10 +59,12 @@ mod tests {
             let stable = !raw;
             let mut result = sample(stable, stable, raw, 0);
             assert_eq!(result, (0, false));
+
             for expected in 1..5 {
                 result = sample(stable, raw, raw, result.0);
                 assert_eq!(result, (expected, false));
             }
+
             assert_eq!(sample(stable, raw, raw, result.0), (5, true));
             assert_eq!(sample(raw, raw, raw, 5), (0, false));
         }
@@ -78,11 +81,13 @@ mod tests {
         // assemble: a matrix with two simultaneous stable keys and one bouncing key.
         let mut matrix = super::MatrixDebouncer::new();
         let mut events = Vec::new();
+
         // act: scan the matrix for sixteen milliseconds.
         for tick in 0..16 {
             let frame = [tick < 8, (2..9).contains(&tick) && tick != 3, tick < 8];
             matrix.update(&frame, |i, pressed| events.push((tick, i, pressed)));
         }
+
         // assert: only stable edges appear, in key index order.
         assert_eq!(events, [(5, 0, true), (5, 2, true), (13, 0, false), (13, 2, false)]);
     }

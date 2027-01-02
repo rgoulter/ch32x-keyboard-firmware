@@ -60,9 +60,11 @@ pub struct KeymapHidReport {
 // Keep these assertions alongside any future dependency update.
 const _: () = {
     use core::mem::{align_of, offset_of, size_of};
+
     assert!(size_of::<KeymapInputEvent>() == 8);
     assert!(align_of::<KeymapInputEvent>() == 4);
     assert!(offset_of!(KeymapInputEvent, value) == 4);
+
     assert!(size_of::<KeymapHidMouseReport>() == 5);
     assert!(size_of::<KeymapHidReport>() == 23);
     assert!(offset_of!(KeymapHidReport, consumer) == 14);
@@ -108,6 +110,7 @@ mod tests {
             vertical_scroll: -1,
             horizontal_scroll: -128,
         };
+
         assert_eq!(report.usb_packet(), [1, 129, 127, 255, 129]);
         assert_eq!(
             KeymapHidMouseReport {

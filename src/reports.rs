@@ -49,6 +49,7 @@ impl ReportState {
     /// Start the next snapshot only after all interfaces have accepted the previous one.
     pub fn start(&mut self, report: UsbPackets) {
         assert!(self.settled());
+
         self.mouse_pending = report.mouse != self.acked.mouse || report.has_mouse_motion();
         self.current = report;
     }
@@ -99,6 +100,7 @@ impl<const N: usize> ReportQueue<N> {
         if report == self.last && !report.has_mouse_motion() {
             return;
         }
+
         assert!(!self.full());
         self.reports[(self.read + self.len) % N] = report;
         self.len += 1;
@@ -109,6 +111,7 @@ impl<const N: usize> ReportQueue<N> {
         if self.len == 0 {
             return None;
         }
+
         let next = self.reports[self.read];
         self.read = (self.read + 1) % N;
         self.len -= 1;
@@ -123,10 +126,12 @@ fn queue_keeps_short_tap_edges_while_usb_is_busy() {
     let mut q = ReportQueue::<2>::new();
     let mut pressed = UsbPackets::RELEASED;
     pressed.keyboard[2] = 4;
+
     // act: both tap edges arrive while USB is busy, including a duplicate press.
     q.push(pressed);
     q.push(pressed);
     q.push(UsbPackets::RELEASED);
+
     // assert: take the queued edges in order and continue with the next tap.
     assert!(q.full());
     assert_eq!(q.pop(), Some(pressed));
