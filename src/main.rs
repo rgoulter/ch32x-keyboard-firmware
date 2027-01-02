@@ -2,6 +2,8 @@
 #![no_main]
 
 mod board;
+#[cfg(feature = "sync-usb-cdc")]
+mod cdc_diagnostics;
 mod debounce;
 #[cfg(feature = "sync-usb-cdc")]
 mod diagnostics;
@@ -265,6 +267,8 @@ fn main() -> ! {
 
     #[cfg(feature = "sync-usb-cdc")]
     let mut diagnostics = diagnostics::Diagnostics::new();
+    #[cfg(feature = "sync-usb-cdc")]
+    let mut cdc_protocol = cdc_diagnostics::CdcDiagnostics::new();
 
     loop {
         #[cfg(feature = "sync-usb-cdc")]
@@ -285,13 +289,13 @@ fn main() -> ! {
                 if usb_work {
                     let mut input = [0; 64];
                     if let Ok(count) = cdc.read_packet(&mut input) {
-                        if let Some(command) = diagnostics.command(&input[..count]) {
-                            diagnostics.response(command, |bytes| cdc.write_packet(bytes).is_ok());
+                        if let Some(command) = cdc_diagnostics::Command::parse(&input[..count]) {
+                            cdc_protocol.response(command, &mut diagnostics, |bytes| cdc.write_packet(bytes).is_ok());
                         }
                     }
                 }
             } else {
-                diagnostics.trace = false;
+                cdc_protocol.trace = false;
             }
         }
 
@@ -370,8 +374,10 @@ fn main() -> ! {
             }
 
             #[cfg(feature = "sync-usb-cdc")]
-            if diagnostics.trace {
-                diagnostics.response(diagnostics::Command::Status, |bytes| cdc.write_packet(bytes).is_ok());
+            if cdc_protocol.trace {
+                cdc_protocol.response(cdc_diagnostics::Command::Status, &mut diagnostics, |bytes| {
+                    cdc.write_packet(bytes).is_ok()
+                });
             }
             heartbeat = 0;
         }

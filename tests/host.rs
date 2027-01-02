@@ -2,6 +2,8 @@
 
 #[path = "../src/board.rs"]
 mod board;
+#[path = "../src/cdc_diagnostics.rs"]
+mod cdc_diagnostics;
 #[path = "../src/debounce.rs"]
 mod debounce;
 #[path = "../src/diagnostics.rs"]
