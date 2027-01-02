@@ -26,5 +26,5 @@ if [ "$expected" != "$actual" ]; then
     exit 1
 fi
 
-cd "${SMART_KEYBOARD_CONFIG_FLASH_DIR:-$HOME/github/rgoulter/smart-keyboard-config}"
-exec direnv exec . just wch-flash "$artifact.bin"
+timeout 30 "$root/scripts/await-bootloader"
+exec wchisp flash "$artifact.bin"
