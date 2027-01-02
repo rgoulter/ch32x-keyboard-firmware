@@ -70,13 +70,14 @@ const _: () = {
 };
 
 impl KeymapHidMouseReport {
-    /// Convert to the four-byte HID mouse report, whose signed fields range from -127 to 127.
-    pub fn usb_packet(self) -> [u8; 4] {
+    /// Convert to the five-byte HID mouse report, whose signed fields range from -127 to 127.
+    pub fn usb_packet(self) -> [u8; crate::reports::MOUSE_LEN] {
         [
             self.pressed_buttons,
             self.x.max(-127) as u8,
             self.y.max(-127) as u8,
             self.vertical_scroll.max(-127) as u8,
+            self.horizontal_scroll.max(-127) as u8,
         ]
     }
 }
@@ -105,9 +106,17 @@ mod tests {
             x: -128,
             y: 127,
             vertical_scroll: -1,
-            horizontal_scroll: 4,
+            horizontal_scroll: -128,
         };
-        assert_eq!(report.usb_packet(), [1, 129, 127, 255]);
+        assert_eq!(report.usb_packet(), [1, 129, 127, 255, 129]);
+        assert_eq!(
+            KeymapHidMouseReport {
+                horizontal_scroll: 127,
+                ..report
+            }
+            .usb_packet(),
+            [1, 129, 127, 255, 127]
+        );
     }
 
     #[test]
