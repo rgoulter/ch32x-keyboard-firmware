@@ -90,7 +90,7 @@ This optional recipe uses direnv in that checkout;
 ## Limitations
 
 Keyboard, mouse and consumer reports are supported;
- horizontal mouse scrolling and custom Smart Keymap codes are not exposed.
+ custom Smart Keymap codes are not exposed.
 
 ## License
 

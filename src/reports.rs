@@ -4,7 +4,7 @@
 
 pub const KEYBOARD_LEN: usize = 8;
 pub const CONSUMER_LEN: usize = 4;
-pub const MOUSE_LEN: usize = 4;
+pub const MOUSE_LEN: usize = 5;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct UsbPackets {
@@ -15,7 +15,7 @@ pub struct UsbPackets {
 
 impl UsbPackets {
     pub fn has_mouse_motion(&self) -> bool {
-        self.mouse[1..] != [0; 3]
+        self.mouse[1..].iter().any(|&byte| byte != 0)
     }
 
     pub const RELEASED: Self = Self {
@@ -150,7 +150,7 @@ mod tests {
         let packets = UsbPackets {
             keyboard: PRESS_A,
             consumer: [0xe9, 0, 0, 0],
-            mouse: [1, 2, 3, 4],
+            mouse: [1, 2, 3, 4, 5],
         };
         state.start(packets);
 
@@ -185,7 +185,7 @@ mod tests {
         let mut state = ReportState::new();
         let packets = UsbPackets {
             keyboard: PRESS_A,
-            mouse: [0, 1, 0, 0],
+            mouse: [0, 1, 0, 0, 0],
             ..UsbPackets::RELEASED
         };
         queue.push(packets);
@@ -211,12 +211,37 @@ mod tests {
     }
 
     #[test]
+    fn repeated_horizontal_scroll_is_not_coalesced() {
+        // assemble: a horizontal-only movement and a queue with room for two snapshots.
+        let mut queue = ReportQueue::<2>::new();
+        let mut state = ReportState::new();
+        let packets = UsbPackets {
+            mouse: [0, 0, 0, 0, 1],
+            ..UsbPackets::RELEASED
+        };
+
+        // act: queue two identical horizontal movements.
+        queue.push(packets);
+        queue.push(packets);
+
+        // assert: both snapshots are transmitted independently.
+        for _ in 0..2 {
+            state.start(queue.pop().unwrap());
+            assert!(state.mouse_pending());
+            assert_eq!(state.current.mouse, packets.mouse);
+            state.acknowledge_mouse(packets.mouse);
+            assert!(state.settled());
+        }
+        assert_eq!(queue.pop(), None);
+    }
+
+    #[test]
     fn packets_preserve_rollover_and_signed_mouse_bytes() {
         // assemble: a rollover and signed relative mouse position.
         let packets = UsbPackets {
             keyboard: [2, 0, 1, 1, 1, 1, 1, 1],
             consumer: [0, 128, 255, 1],
-            mouse: [5, 128, 127, 255],
+            mouse: [5, 128, 127, 255, 129],
         };
         let mut queue = ReportQueue::<1>::new();
 
