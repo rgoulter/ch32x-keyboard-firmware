@@ -6,12 +6,14 @@ if [ "$#" -ne 3 ]; then
     printf 'Usage: %s BOARD KEYMAP {hid|cdc}\n' "$0" >&2
     exit 2
 fi
+
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 profile=$3
 case "$profile" in
     hid|cdc) ;;
     *) printf 'Unknown profile: %s\n' "$profile" >&2; exit 2 ;;
 esac
+
 board_name=$("$root/scripts/resolve-config" board "$1" name)
 keymap_name=$("$root/scripts/resolve-config" keymap "$2" name)
 artifact="$root/target/flash/$board_name-$keymap_name-$profile"
@@ -19,6 +21,7 @@ if [ ! -f "$artifact.bin" ] || [ ! -f "$artifact.sha256" ]; then
     printf 'Missing firmware image or checksum; run just build (or build-cdc) first: %s.bin\n' "$artifact" >&2
     exit 1
 fi
+
 expected=$(cut -d ' ' -f 1 "$artifact.sha256")
 actual=$(shasum -a 256 "$artifact.bin" | cut -d ' ' -f 1)
 if [ "$expected" != "$actual" ]; then

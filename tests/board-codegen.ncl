@@ -1,6 +1,7 @@
 let board_codegen = import "../ncl/board-codegen.ncl" in
 let gpio = (import "../ncl/keyboard/gpio.ncl").gpio_pins in
 let codegen_for = fun definition => board_codegen & { board = definition } in
+
 {
   fixture_board = {
     mcu = "ch32x035c8t6",

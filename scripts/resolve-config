@@ -6,6 +6,7 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
     printf 'Usage: %s {board|keymap} IDENTIFIER [path|name]\n' "$0" >&2
     exit 2
 fi
+
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 kind=$1
 selector=$2
@@ -19,6 +20,7 @@ case "$kind" in
         ;;
     *) printf 'Unknown configuration kind: %s\n' "$kind" >&2; exit 2 ;;
 esac
+
 case "$mode" in
     path|name) ;;
     *) printf 'Unknown output mode: %s\n' "$mode" >&2; exit 2 ;;
@@ -82,9 +84,11 @@ case "$kind:$path" in
     board:*.ncl|keymap:*.ncl|keymap:*.rs) ;;
     *) printf 'Unsupported %s file: %s\n' "$kind" "$path" >&2; exit 2 ;;
 esac
+
 case "$name" in
     ""|*[!a-zA-Z0-9_.+-]*) printf 'Invalid %s artifact name: %s\n' "$kind" "$name" >&2; exit 2 ;;
 esac
+
 case "$mode" in
     path) printf '%s\n' "$path" ;;
     name) printf '%s\n' "$name" ;;

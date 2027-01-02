@@ -6,30 +6,36 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
     printf 'Usage: %s {hid|cdc} KEYMAP_LIBRARY_DIRECTORY [reference]\n' "$0" >&2
     exit 2
 fi
+
 profile=$1
 label=${3:-}
 keymap_name=${KEYMAP_NAME:-}
 case "$keymap_name" in
     *[!a-zA-Z0-9_.+-]*) printf 'Invalid keymap name: %s\n' "$keymap_name" >&2; exit 2 ;;
 esac
+
 board=${BOARD:-ch32x-48}
 case "$label" in
     "") ;;
     reference) ;;
     *) printf 'Unknown output label: %s\n' "$label" >&2; exit 2 ;;
 esac
+
 keymap=$(CDPATH= cd -- "$2" && pwd)
 case "$profile" in
     hid) set -- ;;
     cdc) set -- --features sync-usb-cdc ;;
     *) printf 'Unknown profile: %s\n' "$profile" >&2; exit 2 ;;
 esac
+
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 export SMART_KEYMAP_LIB_DIR="$keymap"
+
 board_name=$(./scripts/resolve-config board "$board" name)
 export BOARD_RS="$root/target/boards/$board_name.rs"
 mcu=$(./scripts/generate-board "$board" "$BOARD_RS")
+
 export CARGO_TARGET_DIR="$root/target"
 cargo build --locked -j1 --release --no-default-features --features "ch32-hal/$mcu" "$@"
 

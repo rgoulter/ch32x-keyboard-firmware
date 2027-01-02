@@ -1,4 +1,5 @@
 //! A bounded text protocol: i = identity, ? = counters, + / - = periodic counters.
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Identity,
@@ -54,6 +55,7 @@ impl Diagnostics {
                 send(&line)
             }
         };
+
         self.dropped = self.dropped.wrapping_add(u32::from(!sent));
     }
 }
@@ -71,6 +73,7 @@ mod tests {
     #[test]
     fn identity_describes_the_protocol_not_a_specific_board() {
         let mut diagnostics = Diagnostics::new();
+
         assert_eq!(diagnostics.command(b"i"), Some(Command::Identity));
         diagnostics.response(Command::Identity, |line| {
             assert_eq!(line, b"ch32x smart-keymap sync-cdc/v1\r\n");
@@ -85,13 +88,16 @@ mod tests {
         assert_eq!(diagnostics.command(b"+\r\n"), Some(Command::Status));
         assert!(diagnostics.trace);
         assert_eq!(diagnostics.command(b"arbitrary"), None);
+
         diagnostics.tick(true);
         diagnostics.tick(false);
         diagnostics.response(Command::Status, |_| false);
+
         diagnostics.response(Command::Status, |line| {
             assert_eq!(line, b"ticks=00000002 stalled=00000001 dropped=00000001\r\n");
             true
         });
+
         diagnostics.command(b"-");
         assert!(!diagnostics.trace);
     }
