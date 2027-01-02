@@ -61,10 +61,16 @@ A board identifier such as `ch32x-48/rev2025.2` resolves to
 Rust keymap files are also supported.
 Choose a keymap with the same number of logical keys as the board.
 Absolute paths or paths starting with `./` or `../` select a particular file directly.
-For example, a separate keyboard configuration checkout can provide its own layout:
+For example, a separate keyboard configuration checkout can provide its own layout for an included board:
 
 ```sh
 just build ch32x-48 /path/to/smart-keyboard-config/keymaps/ortho-4x12/keymap.ncl
+```
+
+To build for your own board and keymap, pass both paths directly:
+
+```sh
+just build /path/to/my-board.ncl /path/to/my-keymap.ncl
 ```
 
 Each build produces an ELF file, binary, SHA-256 checksum and build information in `target/flash/`,
