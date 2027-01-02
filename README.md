@@ -4,13 +4,25 @@ USB HID keyboard firmware for CH32X035 keyboards,
  integrating the [Smart Keymap](https://github.com/rgoulter/smart-keymap) engine
  with [ch32-hal](https://github.com/rgoulter/ch32-rs--ch32-hal).
 
+## Keyboards
+
 CH32X keyboard designs from [Keyboard Labs](https://github.com/rgoulter/keyboard-labs):
+
+[CH32X-48](https://github.com/rgoulter/keyboard-labs#ch32x-48-low-budget-pcba-in-bm40jj40-form-factor), a low-budget 4 × 12 ortholinear keyboard.
 
 <img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-48/ch32x-48.JPG" alt="CH32X-48" width="600" />
 
-<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-75-lpr/ch32x-75.JPG" alt="CH32X-75-LPR" width="280" />
-<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-36/ch32x-36.JPG" alt="CH32X-36" width="280" />
-<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-60-improved/keyboard-ch32x-60-improved-2026.1-top.jpg" alt="CH32X-60 Improved" width="280" />
+[CH32X-60 Improved](https://github.com/rgoulter/keyboard-labs#ch32x-60-improved-ch32x-60-improved-ansi-60-keyboard), an ANSI 60% keyboard with six thumb keys.
+
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-60-improved/keyboard-ch32x-60-improved-2026.1-top.jpg" alt="CH32X-60 Improved" width="600" />
+
+[CH32X-75-LPR](https://github.com/rgoulter/keyboard-labs#ch32x-75-lpr-low-budget-pcba-with-low-profile-redragon-switches), a 5 × 15 ortholinear keyboard with low-profile Redragon switches.
+
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-75-lpr/ch32x-75.JPG" alt="CH32X-75-LPR" width="600" />
+
+[CH32X-36](https://github.com/rgoulter/keyboard-labs#ch32x-36-low-budget-36-key-split-keyboard-with-smt-components), a 36-key split keyboard (not yet supported by this firmware).
+
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/ch32x-36/ch32x-36.JPG" alt="CH32X-36" width="600" />
 
 ## Build
 
